@@ -1,0 +1,2677 @@
+<!DOCTYPE html>
+<html lang="en" data-polarity="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>akira.vis</title>
+  <style>
+    /* =========================================================
+       STRICT 3-TONE COLOR ARCHITECTURE
+       Only --bg, neutral --ink/--line, and ONE editable --accent
+       ========================================================= */
+    :root {
+      --bg: #f6f6f4;
+      --surface: #ffffff;
+      --ink: #0d0d0d;
+      --ink-muted: #6e6e6a;
+      --line: #d4d4d0;
+      --line-strong: #0d0d0d;
+
+      /* Single editable accent (updated dynamically via JS) */
+      --accent: #e61919;
+      --accent-rgb: 230, 25, 25;
+      --accent-soft: rgba(230, 25, 25, 0.12);
+      --accent-ink: #ffffff;
+
+      --grain-op: 0.032;
+      --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      --font-mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+      --safe-t: env(safe-area-inset-top, 0px);
+      --safe-b: env(safe-area-inset-bottom, 0px);
+      --safe-l: env(safe-area-inset-left, 0px);
+      --safe-r: env(safe-area-inset-right, 0px);
+    }
+
+    html[data-polarity="dark"] {
+      --bg: #080808;
+      --surface: #111110;
+      --ink: #ededeb;
+      --ink-muted: #8a8a84;
+      --line: #262624;
+      --line-strong: #ededeb;
+      --grain-op: 0.048;
+    }
+
+    /* =========================================================
+       RESET & SWISS BASE
+       ========================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.2;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border-radius: 0;
+      border: 1px solid var(--line);
+    }
+
+    button {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 1px solid var(--accent);
+      outline-offset: -1px;
+      border-color: var(--accent);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Optional subtle offset print grain */
+    .grain-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9000;
+      opacity: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 140px 140px;
+      mix-blend-mode: multiply;
+    }
+    html[data-polarity="dark"] .grain-layer {
+      mix-blend-mode: screen;
+    }
+    body.grain-on .grain-layer {
+      opacity: var(--grain-op);
+    }
+
+    /* =========================================================
+       STICKY TOP BAR (HIDDEN COMPLETELY IN CLEAN MODE)
+       ========================================================= */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 500;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line-strong);
+      padding: calc(6px + var(--safe-t)) calc(10px + var(--safe-r)) 6px calc(10px + var(--safe-l));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .btn-top {
+      min-height: 40px;
+      padding: 0 11px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.02em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      text-transform: lowercase;
+    }
+
+    .btn-top.icon-only {
+      width: 40px;
+      padding: 0;
+    }
+
+    .btn-top.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .btn-top.clean-btn {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .top-readout {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      padding: 0 6px;
+      white-space: nowrap;
+      letter-spacing: 0.03em;
+    }
+
+    /* =========================================================
+       UNIFIED PARAMETERS DRAWER (HIDDEN IN CLEAN MODE)
+       ========================================================= */
+    .drawer {
+      background: var(--surface);
+      border-bottom: 1px solid var(--line-strong);
+      display: none;
+      flex-direction: column;
+    }
+    .drawer.open {
+      display: flex;
+    }
+
+    .drawer-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .d-tab {
+      min-height: 40px;
+      border: none;
+      border-right: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: lowercase;
+      color: var(--ink-muted);
+      background: var(--bg);
+    }
+    .d-tab:last-child { border-right: none; }
+    .d-tab.active {
+      color: var(--accent);
+      background: var(--surface);
+      font-weight: 600;
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    .drawer-panel {
+      display: none;
+      padding: 12px calc(12px + var(--safe-r)) 14px calc(12px + var(--safe-l));
+      gap: 12px;
+      flex-direction: column;
+    }
+    .drawer-panel.active {
+      display: flex;
+    }
+
+    .ctrl-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .ctrl-group:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .ctrl-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: lowercase;
+      color: var(--ink-muted);
+      letter-spacing: 0.04em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .row-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    @media (min-width: 720px) {
+      .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+    }
+
+    .chip {
+      min-height: 36px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: lowercase;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+    .chip.sm {
+      min-height: 30px;
+      padding: 0 8px;
+      font-size: 10px;
+    }
+
+    .swatch-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--line-strong);
+      position: relative;
+    }
+    .swatch.active {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .color-native {
+      width: 38px;
+      height: 34px;
+      padding: 2px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      cursor: pointer;
+    }
+
+    .field {
+      min-height: 36px;
+      padding: 0 8px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .range-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 2px;
+      background: var(--line);
+      border: none;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 20px;
+      background: var(--accent);
+      border: none;
+      border-radius: 0;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 20px;
+      background: var(--accent);
+      border: none;
+      border-radius: 0;
+      cursor: pointer;
+    }
+
+    .file-btn {
+      position: relative;
+      overflow: hidden;
+    }
+    .file-btn input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .mod-mgr-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .mod-mgr-row:last-child { border-bottom: none; }
+    .mod-mgr-actions {
+      display: flex;
+      gap: 3px;
+    }
+    .mgr-btn {
+      min-width: 30px;
+      height: 30px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 0 6px;
+    }
+    .mgr-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    /* =========================================================
+       MAIN SHELL & MINIMAL HEADER
+       ========================================================= */
+    .shell {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px calc(12px + var(--safe-r)) calc(24px + var(--safe-b)) calc(12px + var(--safe-l));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .doc-header {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line-strong);
+    }
+
+    .doc-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink);
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .doc-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px 14px;
+    }
+
+    .doc-title {
+      font-family: var(--font-sans);
+      font-weight: 800;
+      font-size: clamp(32px, 8vw, 48px);
+      line-height: 0.9;
+      letter-spacing: -0.045em;
+      text-transform: lowercase;
+      color: var(--ink);
+    }
+
+    .doc-subtitle {
+      font-family: var(--font-sans);
+      font-weight: 300;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: lowercase;
+      color: var(--ink-muted);
+    }
+
+    /* =========================================================
+       MODULES GRID (1-COL MOBILE, 2-COL DESKTOP)
+       ========================================================= */
+    .modules-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (min-width: 720px) {
+      .modules-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .module.span-full {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .module {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .module.is-hidden {
+      display: none !important;
+    }
+
+    .module.is-collapsed .mod-body {
+      display: none;
+    }
+
+    .mod-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      background: var(--bg);
+      min-height: 32px;
+    }
+
+    .mod-head-left {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .mod-num {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .mod-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink);
+      letter-spacing: 0.04em;
+      text-transform: lowercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mod-readout {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mod-tools {
+      display: flex;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .mod-tool {
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mod-tool:active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .mod-body {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mod-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .canvas-frame {
+      position: relative;
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .canvas-frame canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* =========================================================
+       MODULE 01: SIGNAL ROUTING & HIT TABLE (REFERENCE MATCH)
+       ========================================================= */
+    .routing-wrap {
+      width: 100%;
+    }
+    .routing-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .rt-wire {
+      fill: none;
+      stroke: var(--ink);
+      stroke-width: 1.1;
+      transition: stroke 0.08s linear;
+    }
+    .rt-wire.active {
+      stroke: var(--accent);
+      stroke-width: 1.6;
+    }
+    .rt-arrow {
+      fill: var(--ink);
+      transition: fill 0.08s linear;
+    }
+    .rt-arrow.active {
+      fill: var(--accent);
+    }
+
+    .rt-node {
+      cursor: pointer;
+    }
+    .rt-pill {
+      fill: var(--surface);
+      stroke: var(--ink);
+      stroke-width: 1.1;
+      transition: stroke 0.08s linear, fill 0.08s linear;
+    }
+    .rt-dot {
+      fill: none;
+      stroke: var(--ink);
+      stroke-width: 1.1;
+      transition: fill 0.08s linear, stroke 0.08s linear;
+    }
+    .rt-node.hit .rt-pill {
+      stroke: var(--accent);
+      fill: var(--accent-soft);
+    }
+    .rt-node.hit .rt-dot {
+      fill: var(--accent);
+      stroke: var(--accent);
+    }
+    .rt-node.muted {
+      opacity: 0.35;
+    }
+    .rt-node.muted .rt-pill {
+      stroke-dasharray: 3 2;
+    }
+
+    .rt-box {
+      fill: var(--surface);
+      stroke: var(--ink);
+      stroke-width: 1.1;
+      transition: stroke 0.08s linear, fill 0.08s linear;
+    }
+    .rt-box.active {
+      stroke: var(--accent);
+      fill: var(--accent-soft);
+    }
+
+    .rt-text {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      fill: var(--ink);
+      letter-spacing: 0.03em;
+    }
+
+    .hit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .hit-table th {
+      text-align: right;
+      font-weight: 400;
+      font-size: 10px;
+      color: var(--ink-muted);
+      padding: 5px 4px;
+      border-top: 1px solid var(--line-strong);
+      border-bottom: 1px solid var(--line-strong);
+      letter-spacing: 0.04em;
+    }
+    .hit-table th:first-child,
+    .hit-table td:first-child {
+      text-align: left;
+    }
+    .hit-table td {
+      text-align: right;
+      padding: 5px 4px;
+      border-bottom: 1px solid var(--line);
+      color: var(--ink);
+    }
+    .hit-table tr:last-child td {
+      border-bottom: 1px solid var(--line-strong);
+    }
+    .hit-table td.peak-hot {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* =========================================================
+       MODULE 02: LEGEND
+       ========================================================= */
+    .scatter-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink);
+      letter-spacing: 0.04em;
+    }
+
+    /* =========================================================
+       MODULE 03: VIDEO LOOP
+       ========================================================= */
+    .video-stage {
+      position: relative;
+      width: 100%;
+      min-height: 180px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .video-stage.ar-16-9 { aspect-ratio: 16 / 9; }
+    .video-stage.ar-4-3 { aspect-ratio: 4 / 3; }
+    .video-stage.ar-1-1 { aspect-ratio: 1 / 1; }
+    .video-stage.ar-9-16 { aspect-ratio: 9 / 16; max-height: 460px; margin: 0 auto; }
+    .video-stage.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .video-el {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+      transform-origin: center center;
+      transition: transform 0.06s linear;
+    }
+    .video-stage.has-video .video-el {
+      display: block;
+    }
+    .video-stage.has-video .video-placeholder {
+      display: none;
+    }
+
+    .video-el.flt-mono { filter: grayscale(1) contrast(1.1); }
+    .video-el.flt-contrast { filter: grayscale(1) contrast(1.9) brightness(1.05); }
+    .video-el.flt-accent { filter: url(#akiraDuotone); }
+
+    .video-placeholder {
+      padding: 20px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+    }
+
+    /* =========================================================
+       MODULE 07: RANDOM TELEMETRY (2-SLOT GRID)
+       ========================================================= */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 520px) {
+      .telemetry-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .t-slot {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+    }
+    .t-slot-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 6px;
+      border-bottom: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--ink-muted);
+      text-transform: lowercase;
+    }
+    .t-slot-cv {
+      position: relative;
+      width: 100%;
+      height: 120px;
+    }
+    .t-slot-cv canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* =========================================================
+       SUBTLE FOOTER
+       ========================================================= */
+    .doc-footer {
+      display: flex;
+      justify-content: flex-end;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+      padding-top: 4px;
+    }
+
+    /* =========================================================
+       CLEAN / SCREEN-RECORD MODE — ZERO EDITABLE UI CHROME
+       ========================================================= */
+    body.clean-mode .topbar,
+    body.clean-mode .drawer,
+    body.clean-mode .mod-tools,
+    body.clean-mode .mod-controls,
+    body.clean-mode .video-placeholder {
+      display: none !important;
+    }
+
+    body.clean-mode.hide-mod-labels .mod-head {
+      display: none !important;
+    }
+
+    body.clean-mode.hide-header .doc-header {
+      display: none !important;
+    }
+
+    body.clean-mode.hide-empty-video .module[data-id="video"]:not(.has-media) {
+      display: none !important;
+    }
+
+    body.clean-mode .shell {
+      padding-top: calc(10px + var(--safe-t));
+      padding-bottom: calc(10px + var(--safe-b));
+    }
+
+    /* Transient fading toast */
+    .toast {
+      position: fixed;
+      bottom: calc(16px + var(--safe-b));
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      padding: 7px 12px;
+      border: 1px solid var(--accent);
+      z-index: 9500;
+      display: none;
+      opacity: 0;
+      transition: opacity 0.25s linear;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .toast.visible {
+      display: block;
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <!-- Hidden SVG Filter for dynamic single-accent video duotone -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <filter id="akiraDuotone" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0" result="gray" />
+        <feComponentTransfer in="gray" result="duo">
+          <feFuncR id="duoR" type="table" tableValues="0.96 0.90" />
+          <feFuncG id="duoG" type="table" tableValues="0.96 0.10" />
+          <feFuncB id="duoB" type="table" tableValues="0.96 0.10" />
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+
+  <div class="grain-layer" aria-hidden="true"></div>
+
+  <!-- =========================================================
+       MINIMAL STICKY TOP BAR
+       ========================================================= -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-left">
+      <button class="btn-top" id="playBtn" type="button">play</button>
+      <button class="btn-top icon-only" id="restartBtn" type="button" title="Restart">↺</button>
+      <span class="top-readout" id="topReadout">140 · 01.1</span>
+    </div>
+    <div class="topbar-right">
+      <button class="btn-top" id="paramsBtn" type="button">params</button>
+      <button class="btn-top clean-btn" id="cleanBtn" type="button">clean</button>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       UNIFIED PARAMETERS DRAWER
+       ========================================================= -->
+  <aside class="drawer" id="drawer" aria-label="Parameters">
+    <div class="drawer-tabs">
+      <button class="d-tab active" data-tab="style" type="button">style</button>
+      <button class="d-tab" data-tab="sync" type="button">sync &amp; io</button>
+      <button class="d-tab" data-tab="modules" type="button">modules</button>
+    </div>
+
+    <!-- TAB 1: STYLE & ACCENT -->
+    <div class="drawer-panel active" id="tab-style">
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>single accent color</span>
+          <span class="mono" id="accentReadout">#e61919</span>
+        </div>
+        <div class="swatch-row" id="swatchRow"></div>
+        <div class="row-wrap">
+          <input type="color" id="accentPicker" class="color-native" value="#e61919" aria-label="Custom accent color" />
+          <input type="text" id="accentHex" class="field" value="#e61919" style="max-width:110px;" aria-label="Hex accent color" />
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>canvas polarity &amp; print grain</span></div>
+        <div class="row-wrap">
+          <button class="chip active" id="polLightBtn" type="button">paper.light</button>
+          <button class="chip" id="polDarkBtn" type="button">night.dark</button>
+          <button class="chip" id="grainBtn" type="button">grain: off</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>header text</span></div>
+        <div class="grid-2">
+          <input class="field" id="inpTitle" value="akira.vis" placeholder="title" />
+          <input class="field" id="inpSub" value="saturday. december. 24. 2026." placeholder="subtitle" />
+          <input class="field" id="inpMetaL" value="140 BPM · FMIN" placeholder="left meta" />
+          <input class="field" id="inpMetaR" value="RUMICA 430HZ AKIRA" placeholder="right meta" />
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>clean / screen-record options</span></div>
+        <div class="row-wrap">
+          <button class="chip active" id="optShowLabels" type="button">module labels: on</button>
+          <button class="chip active" id="optHideEmptyVid" type="button">hide empty video: on</button>
+          <button class="chip" id="optHideHeader" type="button">hide header: off</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: SYNC & IO -->
+    <div class="drawer-panel" id="tab-sync">
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>built-in demo preset</span></div>
+        <div class="row-wrap">
+          <select class="field" id="presetSelect" style="flex:1;">
+            <option value="akira">140 fmin akira (trap / electronic)</option>
+            <option value="dub">130 cmin dub (electro dub)</option>
+            <option value="break">126 dmin break (acid breakbeat)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>audio import</span>
+          <span id="audioFileLabel" class="mono">none</span>
+        </div>
+        <div class="row-wrap">
+          <label class="chip file-btn">load audio +<input type="file" id="audioInput" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac" /></label>
+          <button class="chip" id="clearAudioBtn" type="button">clear</button>
+          <button class="chip active" id="loopBtn" type="button">loop: on</button>
+        </div>
+        <div class="range-wrap">
+          <span class="mono" style="font-size:10px;min-width:38px;" id="timeCur">00:00</span>
+          <input type="range" id="scrubSlider" min="0" max="1000" value="0" />
+          <span class="mono" style="font-size:10px;min-width:38px;text-align:right;" id="timeDur">00:13</span>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>midi import (smf 0/1)</span>
+          <span id="midiFileLabel" class="mono">demo</span>
+        </div>
+        <div class="row-wrap">
+          <label class="chip file-btn">load midi +<input type="file" id="midiInput" accept=".mid,.midi" /></label>
+          <button class="chip" id="clearMidiBtn" type="button">clear</button>
+          <button class="chip active" id="muteDemoOnMidiBtn" type="button">synth: on</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>bpm · offset · volume</span>
+          <span id="bpmValLabel" class="mono">140.0 bpm</span>
+        </div>
+        <div class="range-wrap">
+          <input type="range" id="bpmSlider" min="60" max="200" step="0.5" value="140" />
+          <input class="field" type="number" id="bpmInput" min="40" max="240" step="0.5" value="140" style="width:68px;" />
+          <button class="chip sm" id="tapBtn" type="button">tap</button>
+          <button class="chip sm" id="autoBpmBtn" type="button">auto</button>
+        </div>
+        <div class="range-wrap">
+          <span class="mono" style="font-size:10px;min-width:74px;">offset <span id="offsetLbl">0</span>ms</span>
+          <input type="range" id="offsetSlider" min="-2000" max="2000" step="10" value="0" />
+        </div>
+        <div class="range-wrap">
+          <span class="mono" style="font-size:10px;min-width:74px;">master <span id="volLbl">85</span>%</span>
+          <input type="range" id="volSlider" min="0" max="100" step="1" value="85" />
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: MODULES MANAGER -->
+    <div class="drawer-panel" id="tab-modules">
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>module visibility, order &amp; desktop width</span>
+          <button class="chip sm" id="resetLayoutBtn" type="button">reset</button>
+        </div>
+        <div id="moduleManagerList"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       MAIN SWISS DOCUMENT SHELL
+       ========================================================= -->
+  <main class="shell">
+    <section class="doc-header" id="docHeader">
+      <div class="doc-meta">
+        <span id="hdrMetaL">140 BPM · FMIN</span>
+        <span id="hdrMetaR">RUMICA 430HZ AKIRA</span>
+      </div>
+      <div class="doc-title-row">
+        <h1 class="doc-title" id="hdrTitle">akira.vis</h1>
+        <p class="doc-subtitle" id="hdrSub">saturday. december. 24. 2026.</p>
+      </div>
+    </section>
+
+    <section class="modules-grid" id="modulesGrid">
+
+      <!-- 01. SIGNAL ROUTING & HIT TABLE -->
+      <article class="module" data-id="routing">
+        <div class="mod-head">
+          <div class="mod-head-left">
+            <span class="mod-num">01</span>
+            <span class="mod-label">signal.routing</span>
+          </div>
+          <div class="mod-tools">
+            <button class="mod-tool" data-act="up" type="button" title="Up">↑</button>
+            <button class="mod-tool" data-act="down" type="button" title="Down">↓</button>
+            <button class="mod-tool" data-act="wide" type="button" title="Width">↔</button>
+            <button class="mod-tool" data-act="collapse" type="button" title="Collapse">−</button>
+            <button class="mod-tool" data-act="hide" type="button" title="Hide">×</button>
+          </div>
+        </div>
+        <div class="mod-body">
+          <div class="routing-wrap">
+            <svg viewBox="0 0 380 156" xmlns="http://www.w3.org/2000/svg" aria-label="Signal Routing Diagram">
+              <!-- Orthogonal wires -->
+              <path id="w-KICK" class="rt-wire" d="M92,20 H116 V78 H134" />
+              <path id="w-808" class="rt-wire" d="M92,58 H116 V78" />
+              <path id="w-SNARE" class="rt-wire" d="M92,96 H116 V78" />
+              <path id="w-HATS" class="rt-wire" d="M92,134 H116 V78" />
+              <polygon id="a-BUS" class="rt-arrow" points="134,74 142,78 134,82" />
+
+              <path id="w-EQ" class="rt-wire" d="M214,78 H234 V44 H250" />
+              <path id="w-COMP" class="rt-wire" d="M234,78 V112 H250" />
+              <polygon id="a-EQ" class="rt-arrow" points="250,40 258,44 250,48" />
+              <polygon id="a-COMP" class="rt-arrow" points="250,108 258,112 250,116" />
+
+              <path id="w-OUT1" class="rt-wire" d="M302,44 H320 V78 H329" />
+              <path id="w-OUT2" class="rt-wire" d="M302,112 H320 V78" />
+              <polygon id="a-OUT" class="rt-arrow" points="329,74 337,78 329,82" />
+
+              <!-- Input Pill Nodes (tap to mute/unmute) -->
+              <g class="rt-node" id="node-KICK" data-ch="KICK">
+                <rect class="rt-pill" x="6" y="7" width="86" height="26" rx="13" />
+                <circle class="rt-dot" cx="20" cy="20" r="3.5" />
+                <text class="rt-text" x="31" y="24">KICK</text>
+              </g>
+              <g class="rt-node" id="node-808" data-ch="808">
+                <rect class="rt-pill" x="6" y="45" width="86" height="26" rx="13" />
+                <circle class="rt-dot" cx="20" cy="58" r="3.5" />
+                <text class="rt-text" x="31" y="62">808</text>
+              </g>
+              <g class="rt-node" id="node-SNARE" data-ch="SNARE">
+                <rect class="rt-pill" x="6" y="83" width="86" height="26" rx="13" />
+                <circle class="rt-dot" cx="20" cy="96" r="3.5" />
+                <text class="rt-text" x="31" y="100">SNARE</text>
+              </g>
+              <g class="rt-node" id="node-HATS" data-ch="HATS">
+                <rect class="rt-pill" x="6" y="121" width="86" height="26" rx="13" />
+                <circle class="rt-dot" cx="20" cy="134" r="3.5" />
+                <text class="rt-text" x="31" y="138">HATS</text>
+              </g>
+
+              <!-- Processing Boxes -->
+              <rect id="box-BUS" class="rt-box" x="142" y="64" width="72" height="28" />
+              <text class="rt-text" x="178" y="82" text-anchor="middle">_DRUM BUS</text>
+
+              <rect id="box-EQ" class="rt-box" x="258" y="30" width="44" height="28" />
+              <text class="rt-text" x="280" y="48" text-anchor="middle">EQ</text>
+
+              <rect id="box-COMP" class="rt-box" x="258" y="98" width="44" height="28" />
+              <text class="rt-text" x="280" y="116" text-anchor="middle">COMP</text>
+
+              <rect id="box-OUT" class="rt-box" x="337" y="64" width="38" height="28" />
+              <text class="rt-text" x="356" y="82" text-anchor="middle">_OUT</text>
+            </svg>
+          </div>
+
+          <table class="hit-table" aria-label="Channel Peak Telemetry">
+            <thead>
+              <tr>
+                <th></th>
+                <th>HITS</th>
+                <th>PEAK dB</th>
+                <th>LAST BAR</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>KICK</td><td id="ht-KICK-n">0</td><td id="ht-KICK-db">—</td><td id="ht-KICK-bar">—</td></tr>
+              <tr><td>808</td><td id="ht-808-n">0</td><td id="ht-808-db">—</td><td id="ht-808-bar">—</td></tr>
+              <tr><td>SNARE</td><td id="ht-SNARE-n">0</td><td id="ht-SNARE-db">—</td><td id="ht-SNARE-bar">—</td></tr>
+              <tr><td>HATS</td><td id="ht-HATS-n">0</td><td id="ht-HATS-db">—</td><td id="ht-HATS-bar">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- 02. PEAK SCATTER PLOT -->
+      <article class="module" data-id="scatter">
+        <div class="mod-head">
+          <div class="mod-head-left">
+            <span class="mod-num">02</span>
+            <span class="mod-label">peak.scatter</span>
+          </div>
+          <div class="mod-tools">
+            <button class="mod-tool" data-act="up" type="button">↑</button>
+            <button class="mod-tool" data-act="down" type="button">↓</button>
+            <button class="mod-tool" data-act="wide" type="button">↔</button>
+            <button class="mod-tool" data-act="collapse" type="button">−</button>
+            <button class="mod-tool" data-act="hide" type="button">×</button>
+          </div>
+        </div>
+        <div class="mod-body">
+          <div class="canvas-frame" style="height:224px;">
+            <canvas id="scatterCanvas"></canvas>
+          </div>
+          <div class="scatter-legend">
+            <span>● KICK</span>
+            <span>○ 808</span>
+            <span>▲ SNARE</span>
+            <span>+ HAT</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- 03. VIDEO LOOP MODULE -->
+      <article class="module" data-id="video" id="modVideo">
+        <div class="mod-head">
+          <div class="mod-head-left">
+            <span class="mod-num">03</span>
+            <span class="mod-label">video.loop</span>
+            <span class="mod-readout" id="vidReadout">empty</span>
+          </div>
+          <div class="mod-tools">
+            <button class="mod-tool" data-act="up" type="button">↑</button>
+            <button class="mod-tool" data-act="down" type="button">↓</button>
+            <button class="mod-tool" data-act="wide" type="button">↔</button>
+            <button class="mod-tool" data-act="collapse" type="button">−</button>
+            <button class="mod-tool" data-act="hide" type="button">×</button>
+          </div>
+        </div>
+        <div class="mod-body">
+          <div class="mod-controls">
+            <label class="chip sm file-btn">load video<input type="file" id="videoInput" accept="video/*,.mp4,.webm,.mov" /></label>
+            <button class="chip sm" id="vidClearBtn" type="button">clear</button>
+            <button class="chip sm" id="vidMuteBtn" type="button">muted</button>
+            <button class="chip sm" id="vidSyncBtn" type="button">sync: off</button>
+            <button class="chip sm" id="vidPulseBtn" type="button">pulse: off</button>
+          </div>
+          <div class="mod-controls" style="gap:3px;">
+            <button class="chip sm active" data-var="auto" type="button">auto</button>
+            <button class="chip sm" data-var="ar-16-9" type="button">16:9</button>
+            <button class="chip sm" data-var="ar-4-3" type="button">4:3</button>
+            <button class="chip sm" data-var="ar-1-1" type="button">1:1</button>
+            <button class="chip sm" data-var="ar-9-16" type="button">9:16</button>
+            <span style="width:6px;"></span>
+            <button class="chip sm" data-vspd="0.5" type="button">0.5x</button>
+            <button class="chip sm active" data-vspd="1" type="button">1x</button>
+            <button class="chip sm" data-vspd="1.5" type="button">1.5x</button>
+            <button class="chip sm" data-vspd="2" type="button">2x</button>
+          </div>
+          <div class="mod-controls">
+            <button class="chip sm active" data-vflt="clean" type="button">clean</button>
+            <button class="chip sm" data-vflt="mono" type="button">mono</button>
+            <button class="chip sm" data-vflt="accent" type="button">accent</button>
+            <button class="chip sm" data-vflt="contrast" type="button">contrast</button>
+          </div>
+          <div class="video-stage" id="videoStage">
+            <video id="loopVideo" class="video-el" loop muted playsinline webkit-playsinline autoplay preload="auto"></video>
+            <div class="video-placeholder">
+              drop video or tap load video<br />mp4 / mov / webm · loops seamlessly
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 04. WAVEFORM & OSCILLOSCOPE -->
+      <article class="module" data-id="waveform">
+        <div class="mod-head">
+          <div class="mod-head-left">
+            <span class="mod-num">04</span>
+            <span class="mod-label">waveform.scope</span>
+          </div>
+          <div class="mod-tools">
+            <button class="mod-tool" data-act="up" type="button">↑</button>
+            <button class="mod-tool" data-act="down" type="button">↓</button>
+            <button class="mod-tool" data-act="wide" type="button">↔</button>
+            <button class="mod-tool" data-act="collapse" type="button">−</button>
+            <button class="mod-tool" data-act="hide" type="button">×</button>
+          </div>
+        </div>
+        <div class="mod-body">
+          <div class="canvas-frame" style="height:128px;">
+            <canvas id="scopeCanvas"></canvas>
+          </div>
+          <div class="canvas-frame" style="height:44px;" id="overviewFrame" title="Tap or drag to scrub">
+            <canvas id="overviewCanvas"></canvas>
+          </div>
+        </div>
+      </article>
+
+      <!-- 05. SPECTROGRAM -->
+      <article class="module" data-id="spectrogram">
+        <div class="mod-head">
+          <div class="mod-head-left">
+            <span class="mod-num">05</span>
+            <span class="mod-label">spectrogram.fft</span>
+            <span class="mod-readout" id="specReadout">log</span>
+          </div>
+          <div class="mod-tools">
+            <button class="mod-tool" data-act="up" type="button">↑</button>
+            <button class="mod-tool" data-act="down" type="button">↓</button>
+            <button class="mod-tool" data-act="wide" type="button">↔</button>
+            <button class="mod-tool" data-act="collapse" type="button">−</button>
+            <button class="mod-tool" data-act="hide" type="button">×</button>
+          </div>
+        </div>
+        <div class="mod-body">
+          <div class="mod-controls">
+            <button class="chip sm active" id="specLogBtn" type="button">log</button>
+            <button class="chip sm" id="specLinBtn" type="button">lin</button>
+            <div class="range-wrap" style="max-width:140px;margin-left:auto;">
+              <span class="mono" style="font-size:9px;color:var(--ink-muted);">gain</span>
+              <input type="range" id="specGainSlider" min="0.6" max="2.6" step="0.1" value="1.3" />
+            </div>
+          </div>
+          <div class="canvas-frame" style="height:180px;">
+            <canvas id="specCanvas"></canvas>
+          </div>
+        </div>
+      </article>
+
+      <!-- 06. MIDI VISUALIZER -->
+      <article class="module" data-id="midi">
+        <div class="mod-head">
+          <div class="mod-head-left">
+            <span class="mod-num">06</span>
+            <span class="mod-label">midi.visualizer</span>
+            <span class="mod-readout" id="midiNotesReadout">—</span>
+          </div>
+          <div class="mod-tools">
+            <button class="mod-tool" data-act="up" type="button">↑</button>
+            <button class="mod-tool" data-act="down" type="button">↓</button>
+            <button class="mod-tool" data-act="wide" type="button">↔</button>
+            <button class="mod-tool" data-act="collapse" type="button">−</button>
+            <button class="mod-tool" data-act="hide" type="button">×</button>
+          </div>
+        </div>
+        <div class="mod-body">
+          <div class="canvas-frame" style="height:180px;">
+            <canvas id="midiCanvas"></canvas>
+          </div>
+        </div>
+      </article>
+
+      <!-- 07. RANDOM TELEMETRY GRAPHS -->
+      <article class="module span-full" data-id="telemetry">
+        <div class="mod-head">
+          <div class="mod-head-left">
+            <span class="mod-num">07</span>
+            <span class="mod-label">telemetry.random</span>
+          </div>
+          <div class="mod-tools">
+            <button class="mod-tool" data-act="up" type="button">↑</button>
+            <button class="mod-tool" data-act="down" type="button">↓</button>
+            <button class="mod-tool" data-act="wide" type="button">↔</button>
+            <button class="mod-tool" data-act="collapse" type="button">−</button>
+            <button class="mod-tool" data-act="hide" type="button">×</button>
+          </div>
+        </div>
+        <div class="mod-body">
+          <div class="mod-controls">
+            <button class="chip sm" id="shuffleTelBtn" type="button">shuffle</button>
+            <select class="field" id="selSlotA" style="width:auto;min-height:30px;font-size:10px;"></select>
+            <select class="field" id="selSlotB" style="width:auto;min-height:30px;font-size:10px;"></select>
+          </div>
+          <div class="telemetry-grid">
+            <div class="t-slot">
+              <div class="t-slot-head"><span id="lblSlotA">lissajous.xy</span><span id="valSlotA">0.00</span></div>
+              <div class="t-slot-cv"><canvas id="telCanvasA"></canvas></div>
+            </div>
+            <div class="t-slot">
+              <div class="t-slot-head"><span id="lblSlotB">polar.harmonic</span><span id="valSlotB">0.00</span></div>
+              <div class="t-slot-cv"><canvas id="telCanvasB"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+    </section>
+
+    <footer class="doc-footer">
+      <span>page 1</span>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================
+         CONSTANTS & PERSISTENCE
+         ========================================================= */
+      const STORAGE_KEY = 'akira_vis_minimal_v1';
+      const SWATCHES = [
+        { name: 'signal red', hex: '#e61919' },
+        { name: 'cobalt', hex: '#0f3dff' },
+        { name: 'acid green', hex: '#22d600' },
+        { name: 'intl orange', hex: '#ff4d00' },
+        { name: 'electric cyan', hex: '#00a8ff' },
+        { name: 'uv violet', hex: '#7028ff' },
+        { name: 'mono ink', hex: '#0d0d0d' }
+      ];
+      const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const TELEMETRY_POOL = [
+        'lissajous.xy',
+        'polar.harmonic',
+        'density.matrix',
+        'step.histogram',
+        'centroid.drift',
+        'entropy.scatter'
+      ];
+      const MOD_META = {
+        routing: '01 · signal.routing',
+        scatter: '02 · peak.scatter',
+        video: '03 · video.loop',
+        waveform: '04 · waveform.scope',
+        spectrogram: '05 · spectrogram.fft',
+        midi: '06 · midi.visualizer',
+        telemetry: '07 · telemetry.random'
+      };
+      const DEFAULT_ORDER = ['routing', 'scatter', 'video', 'waveform', 'spectrogram', 'midi', 'telemetry'];
+
+      const state = {
+        polarity: 'light',
+        accent: '#e61919',
+        accentRgb: [230, 25, 25],
+        bgRgb: [246, 246, 244],
+        inkRgb: [13, 13, 13],
+        grain: false,
+        optShowLabels: true,
+        optHideEmptyVid: true,
+        optHideHeader: false,
+        cleanMode: false,
+
+        isPlaying: false,
+        loop: true,
+        bpm: 140,
+        keyLabel: 'FMIN',
+        playheadSec: 0,
+        duration: (8 * 4 * 60) / 140,
+        midiOffsetMs: 0,
+        masterVol: 0.85,
+        demoSynthOn: true,
+        presetKey: 'akira',
+
+        audioBuffer: null,
+        audioName: '',
+        midiName: '',
+        midiNotes: [],
+        nextNoteIdx: 0,
+        wavePeaks: new Float32Array(256),
+
+        chMuted: { KICK: false, '808': false, SNARE: false, HATS: false },
+        chFlash: { KICK: 0, '808': 0, SNARE: 0, HATS: 0, BUS: 0 },
+        stats: {
+          KICK: { hits: 0, peakDb: -96, lastBar: 0 },
+          '808': { hits: 0, peakDb: -96, lastBar: 0 },
+          SNARE: { hits: 0, peakDb: -96, lastBar: 0 },
+          HATS: { hits: 0, peakDb: -96, lastBar: 0 }
+        },
+        scatterPts: [],
+        bandPrev: { KICK: 0, '808': 0, SNARE: 0, HATS: 0 },
+
+        specScale: 'log',
+        specGain: 1.3,
+
+        vidUrl: '',
+        vidMuted: true,
+        vidSync: false,
+        vidPulse: false,
+        vidAspect: 'auto',
+        vidSpeed: 1,
+        vidFilter: 'clean',
+
+        slotA: 'lissajous.xy',
+        slotB: 'polar.harmonic',
+        centroidHist: new Float32Array(56),
+        entropyPts: [],
+
+        modOrder: [...DEFAULT_ORDER],
+        modHidden: {},
+        modCollapsed: {},
+        modWide: { telemetry: true },
+
+        tapTimes: [],
+        lastFrameMs: 0,
+        lastTapUp: 0
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      /* =========================================================
+         COLOR UTILITIES (DYNAMIC SINGLE-ACCENT SYSTEM)
+         ========================================================= */
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '').trim();
+        if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+        return [
+          parseInt(clean.slice(0, 2), 16),
+          parseInt(clean.slice(2, 4), 16),
+          parseInt(clean.slice(4, 6), 16)
+        ];
+      }
+
+      function luminance([r, g, b]) {
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      }
+
+      function syncPalette() {
+        const isDark = state.polarity === 'dark';
+        document.documentElement.setAttribute('data-polarity', state.polarity);
+        state.bgRgb = isDark ? [8, 8, 8] : [246, 246, 244];
+        state.inkRgb = isDark ? [237, 237, 235] : [13, 13, 13];
+
+        const rgb = hexToRgb(state.accent) || [230, 25, 25];
+        state.accentRgb = rgb;
+        const root = document.documentElement.style;
+        root.setProperty('--accent', state.accent);
+        root.setProperty('--accent-rgb', rgb.join(', '));
+        root.setProperty('--accent-soft', `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${isDark ? 0.22 : 0.12})`);
+        root.setProperty('--accent-ink', luminance(rgb) > 0.58 ? '#0d0d0d' : '#ffffff');
+
+        // Update SVG duotone filter matrix to map --bg -> --accent
+        const r0 = (state.bgRgb[0] / 255).toFixed(3);
+        const g0 = (state.bgRgb[1] / 255).toFixed(3);
+        const b0 = (state.bgRgb[2] / 255).toFixed(3);
+        const r1 = (rgb[0] / 255).toFixed(3);
+        const g1 = (rgb[1] / 255).toFixed(3);
+        const b1 = (rgb[2] / 255).toFixed(3);
+        $('duoR').setAttribute('tableValues', `${r0} ${r1}`);
+        $('duoG').setAttribute('tableValues', `${g0} ${g1}`);
+        $('duoB').setAttribute('tableValues', `${b0} ${b1}`);
+
+        $('accentReadout').textContent = state.accent.toLowerCase();
+        $('accentPicker').value = state.accent;
+        $('accentHex').value = state.accent.toLowerCase();
+
+        document.querySelectorAll('.swatch').forEach((sw) => {
+          sw.classList.toggle('active', sw.dataset.hex.toLowerCase() === state.accent.toLowerCase());
+        });
+        $('polLightBtn').classList.toggle('active', !isDark);
+        $('polDarkBtn').classList.toggle('active', isDark);
+
+        // Clear spectrogram buffer so new polarity background takes effect immediately
+        specOff.width = 0;
+        savePrefs();
+      }
+
+      function applyCleanFlags() {
+        document.body.classList.toggle('grain-on', state.grain);
+        document.body.classList.toggle('hide-mod-labels', !state.optShowLabels);
+        document.body.classList.toggle('hide-empty-video', state.optHideEmptyVid);
+        document.body.classList.toggle('hide-header', state.optHideHeader);
+
+        $('grainBtn').textContent = `grain: ${state.grain ? 'on' : 'off'}`;
+        $('grainBtn').classList.toggle('active', state.grain);
+        $('optShowLabels').textContent = `module labels: ${state.optShowLabels ? 'on' : 'off'}`;
+        $('optShowLabels').classList.toggle('active', state.optShowLabels);
+        $('optHideEmptyVid').textContent = `hide empty video: ${state.optHideEmptyVid ? 'on' : 'off'}`;
+        $('optHideEmptyVid').classList.toggle('active', state.optHideEmptyVid);
+        $('optHideHeader').textContent = `hide header: ${state.optHideHeader ? 'on' : 'off'}`;
+        $('optHideHeader').classList.toggle('active', state.optHideHeader);
+      }
+
+      function toast(msg, ms = 1600) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('visible');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => {
+          el.classList.remove('visible');
+        }, ms);
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            polarity: state.polarity,
+            accent: state.accent,
+            grain: state.grain,
+            optShowLabels: state.optShowLabels,
+            optHideEmptyVid: state.optHideEmptyVid,
+            optHideHeader: state.optHideHeader,
+            title: $('inpTitle').value,
+            sub: $('inpSub').value,
+            metaL: $('inpMetaL').value,
+            metaR: $('inpMetaR').value,
+            modOrder: state.modOrder,
+            modHidden: state.modHidden,
+            modCollapsed: state.modCollapsed,
+            modWide: state.modWide,
+            slotA: state.slotA,
+            slotB: state.slotB
+          }));
+        } catch (e) {}
+      }
+
+      function loadPrefs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const p = JSON.parse(raw);
+          if (p.polarity === 'light' || p.polarity === 'dark') state.polarity = p.polarity;
+          if (p.accent && hexToRgb(p.accent)) state.accent = p.accent;
+          if (typeof p.grain === 'boolean') state.grain = p.grain;
+          if (typeof p.optShowLabels === 'boolean') state.optShowLabels = p.optShowLabels;
+          if (typeof p.optHideEmptyVid === 'boolean') state.optHideEmptyVid = p.optHideEmptyVid;
+          if (typeof p.optHideHeader === 'boolean') state.optHideHeader = p.optHideHeader;
+          if (p.title) { $('inpTitle').value = p.title; $('hdrTitle').textContent = p.title; }
+          if (p.sub) { $('inpSub').value = p.sub; $('hdrSub').textContent = p.sub; }
+          if (p.metaL) { $('inpMetaL').value = p.metaL; $('hdrMetaL').textContent = p.metaL; }
+          if (p.metaR) { $('inpMetaR').value = p.metaR; $('hdrMetaR').textContent = p.metaR; }
+          if (Array.isArray(p.modOrder) && p.modOrder.length === DEFAULT_ORDER.length) state.modOrder = p.modOrder;
+          if (p.modHidden && typeof p.modHidden === 'object') state.modHidden = p.modHidden;
+          if (p.modCollapsed && typeof p.modCollapsed === 'object') state.modCollapsed = p.modCollapsed;
+          if (p.modWide && typeof p.modWide === 'object') state.modWide = p.modWide;
+          if (p.slotA && TELEMETRY_POOL.includes(p.slotA)) state.slotA = p.slotA;
+          if (p.slotB && TELEMETRY_POOL.includes(p.slotB)) state.slotB = p.slotB;
+        } catch (e) {}
+      }
+
+      /* =========================================================
+         WEB AUDIO ENGINE & SYNTHESIS
+         ========================================================= */
+      let audioCtx = null;
+      let masterGain = null;
+      let analyser = null;
+      let audioSource = null;
+      let timeData = new Uint8Array(1024);
+      let freqData = new Uint8Array(512);
+      let noiseBuf = null;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = state.masterVol;
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 1024;
+          analyser.smoothingTimeConstant = 0.76;
+          masterGain.connect(analyser);
+          analyser.connect(audioCtx.destination);
+          timeData = new Uint8Array(analyser.fftSize);
+          freqData = new Uint8Array(analyser.frequencyBinCount);
+
+          const len = audioCtx.sampleRate * 0.35;
+          noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const ch = noiseBuf.getChannelData(0);
+          for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function midiToFreq(m) {
+        return 440 * Math.pow(2, (m - 69) / 12);
+      }
+
+      function triggerVoice(note) {
+        if (!audioCtx || !masterGain) return;
+        const role = note.role;
+        if (role !== 'SYNTH' && state.chMuted[role]) return;
+        const now = audioCtx.currentTime;
+        const vel = Math.max(0.15, Math.min(1, note.vel / 127));
+
+        if (role === 'KICK') {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(140, now);
+          o.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+          g.gain.setValueAtTime(0.9 * vel, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          o.connect(g).connect(masterGain);
+          o.start(now); o.stop(now + 0.26);
+        } else if (role === '808') {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(midiToFreq(note.note), now);
+          g.gain.setValueAtTime(0.62 * vel, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.18, note.dur));
+          o.connect(g).connect(masterGain);
+          o.start(now); o.stop(now + Math.max(0.2, note.dur + 0.02));
+        } else if (role === 'SNARE') {
+          const src = audioCtx.createBufferSource();
+          src.buffer = noiseBuf;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.value = 1850;
+          const g = audioCtx.createGain();
+          g.gain.setValueAtTime(0.5 * vel, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          src.connect(bp).connect(g).connect(masterGain);
+          src.start(now); src.stop(now + 0.14);
+        } else if (role === 'HATS') {
+          const src = audioCtx.createBufferSource();
+          src.buffer = noiseBuf;
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = 'highpass'; hp.frequency.value = 7200;
+          const g = audioCtx.createGain();
+          g.gain.setValueAtTime(0.2 * vel, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          src.connect(hp).connect(g).connect(masterGain);
+          src.start(now); src.stop(now + 0.06);
+        } else {
+          const o = audioCtx.createOscillator();
+          const lp = audioCtx.createBiquadFilter();
+          const g = audioCtx.createGain();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(midiToFreq(note.note), now);
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(2100, now);
+          lp.frequency.exponentialRampToValueAtTime(420, now + Math.min(0.32, note.dur));
+          g.gain.setValueAtTime(0.2 * vel, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.12, note.dur));
+          o.connect(lp).connect(g).connect(masterGain);
+          o.start(now); o.stop(now + Math.max(0.14, note.dur + 0.02));
+        }
+      }
+
+      /* =========================================================
+         BUILT-IN DEMO PRESETS
+         ========================================================= */
+      function buildDemo(key) {
+        state.presetKey = key;
+        const cfg = {
+          akira: { bpm: 140, keyLabel: 'FMIN', scale: [53, 56, 60, 63, 65, 68, 72], bass: 41 },
+          dub: { bpm: 130, keyLabel: 'CMIN', scale: [48, 51, 55, 58, 60, 63, 67], bass: 36 },
+          break: { bpm: 126, keyLabel: 'DMIN', scale: [50, 53, 57, 60, 62, 65, 69], bass: 38 }
+        }[key] || { bpm: 140, keyLabel: 'FMIN', scale: [53, 56, 60, 63, 65, 68, 72], bass: 41 };
+
+        state.bpm = cfg.bpm;
+        state.keyLabel = cfg.keyLabel;
+        $('bpmSlider').value = cfg.bpm;
+        $('bpmInput').value = cfg.bpm;
+        $('bpmValLabel').textContent = `${cfg.bpm.toFixed(1)} bpm`;
+
+        const beatSec = 60 / cfg.bpm;
+        const stepSec = beatSec / 4;
+        const totalSteps = 8 * 16;
+        const notes = [];
+
+        for (let s = 0; s < totalSteps; s++) {
+          const bar = Math.floor(s / 16);
+          const pos = s % 16;
+          const t = s * stepSec;
+
+          if (key === 'akira' && (pos === 0 || pos === 8 || (bar % 2 === 1 && pos === 14))) {
+            notes.push({ time: t, dur: 0.18, note: 36, vel: 122, ch: 9, role: 'KICK' });
+          } else if (key === 'dub' && (pos === 0 || pos === 6 || pos === 10)) {
+            notes.push({ time: t, dur: 0.2, note: 36, vel: 118, ch: 9, role: 'KICK' });
+          } else if (key === 'break' && (pos === 0 || pos === 10 || (bar % 2 === 1 && pos === 14))) {
+            notes.push({ time: t, dur: 0.18, note: 36, vel: 116, ch: 9, role: 'KICK' });
+          }
+
+          if (pos === 4 || pos === 12 || (bar % 4 === 3 && pos === 15)) {
+            notes.push({ time: t, dur: 0.14, note: 38, vel: 108, ch: 9, role: 'SNARE' });
+          }
+
+          if (pos % 2 === 0 || (bar % 2 === 1 && pos === 15)) {
+            notes.push({ time: t, dur: 0.05, note: 42, vel: pos % 4 === 2 ? 98 : 66, ch: 9, role: 'HATS' });
+          }
+
+          if (pos === 0 || pos === 7 || (bar % 2 === 1 && pos === 11)) {
+            const off = bar % 4 === 3 ? 3 : bar % 4 === 2 ? 5 : 0;
+            notes.push({ time: t, dur: stepSec * 2.5, note: cfg.bass + off, vel: 114, ch: 1, role: '808' });
+          }
+
+          if ((s * 3 + bar) % 2 === 0 && (pos === 0 || pos === 2 || pos === 5 || pos === 8 || pos === 11 || pos === 14)) {
+            const n = cfg.scale[(s + bar) % cfg.scale.length];
+            notes.push({ time: t, dur: stepSec * 1.4, note: n, vel: 82 + ((s * 17) % 36), ch: 0, role: 'SYNTH' });
+          }
+        }
+
+        notes.sort((a, b) => a.time - b.time);
+        state.midiNotes = notes;
+        state.midiName = `demo:${key}`;
+        if (!state.audioBuffer) state.duration = totalSteps * stepSec;
+        state.playheadSec = 0;
+        state.nextNoteIdx = 0;
+        $('midiFileLabel').textContent = `demo · ${notes.length}`;
+        prepopulateScatter();
+      }
+
+      /* =========================================================
+         PURE-JS BINARY SMF MIDI PARSER (FORMAT 0 & 1)
+         ========================================================= */
+      function parseMidi(buf) {
+        const dv = new DataView(buf);
+        let pos = 0;
+        const readStr = (n) => { let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(dv.getUint8(pos++)); return s; };
+        const readVLQ = () => { let v = 0; while (pos < dv.byteLength) { const b = dv.getUint8(pos++); v = (v << 7) | (b & 0x7f); if (!(b & 0x80)) break; } return v; };
+
+        if (readStr(4) !== 'MThd') throw new Error('Invalid MIDI header');
+        const hLen = dv.getUint32(pos); pos += 4;
+        pos += 2; // format
+        const tracks = dv.getUint16(pos); pos += 2;
+        const div = dv.getUint16(pos); pos += 2;
+        pos = 8 + hLen;
+        const tpq = div & 0x7fff;
+
+        let tempoUs = 500000;
+        const evs = [];
+
+        for (let t = 0; t < tracks; t++) {
+          if (pos + 8 > dv.byteLength) break;
+          const id = readStr(4);
+          const len = dv.getUint32(pos); pos += 4;
+          const end = Math.min(dv.byteLength, pos + len);
+          if (id !== 'MTrk') { pos = end; continue; }
+
+          let tick = 0, rs = 0;
+          while (pos < end) {
+            tick += readVLQ();
+            let st = dv.getUint8(pos);
+            if (st & 0x80) { pos++; if (st < 0xf0) rs = st; } else { st = rs; }
+            if (st === 0xff) {
+              const type = dv.getUint8(pos++);
+              const mlen = readVLQ();
+              if (type === 0x51 && mlen === 3) {
+                tempoUs = (dv.getUint8(pos) << 16) | (dv.getUint8(pos + 1) << 8) | dv.getUint8(pos + 2);
+                evs.push({ tick, kind: 'tempo', tempoUs });
+              }
+              pos += mlen;
+            } else if (st === 0xf0 || st === 0xf7) {
+              pos += readVLQ();
+            } else {
+              const cmd = st & 0xf0, ch = st & 0x0f;
+              const d1 = dv.getUint8(pos++);
+              const d2 = (cmd === 0xc0 || cmd === 0xd0) ? 0 : dv.getUint8(pos++);
+              if (cmd === 0x90 && d2 > 0) evs.push({ tick, kind: 'on', ch, note: d1, vel: d2 });
+              else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) evs.push({ tick, kind: 'off', ch, note: d1 });
+            }
+          }
+          pos = end;
+        }
+
+        evs.sort((a, b) => a.tick - b.tick);
+        let curTick = 0, curSec = 0, curTempo = tempoUs;
+        const firstBpm = Math.round((60000000 / curTempo) * 10) / 10;
+        const active = new Map();
+        const notes = [];
+        const roleOf = (ch, n) => {
+          if (ch === 9) {
+            if (n === 35 || n === 36) return 'KICK';
+            if (n >= 37 && n <= 40) return 'SNARE';
+            return 'HATS';
+          }
+          return n <= 47 ? '808' : 'SYNTH';
+        };
+        for (const e of evs) {
+          curSec += ((e.tick - curTick) * (curTempo / 1000000)) / tpq;
+          curTick = e.tick;
+          if (e.kind === 'tempo') curTempo = e.tempoUs;
+          else if (e.kind === 'on') active.set(`${e.ch}_${e.note}`, { time: curSec, note: e.note, vel: e.vel, ch: e.ch, role: roleOf(e.ch, e.note) });
+          else {
+            const k = `${e.ch}_${e.note}`;
+            const on = active.get(k);
+            if (on) { notes.push({ ...on, dur: Math.max(0.05, curSec - on.time) }); active.delete(k); }
+          }
+        }
+        notes.sort((a, b) => a.time - b.time);
+        const dur = notes.reduce((m, n) => Math.max(m, n.time + n.dur), 8);
+        return { notes, bpm: firstBpm, duration: dur };
+      }
+
+      /* =========================================================
+         HIT TRACKING
+         ========================================================= */
+      function recordHit(role, db, sec) {
+        if (!state.stats[role]) return;
+        const barFloat = (sec / ((60 / state.bpm) * 4)) + 1;
+        const barNum = Math.floor(barFloat);
+        const st = state.stats[role];
+        st.hits += 1;
+        if (db > st.peakDb) st.peakDb = db;
+        st.lastBar = barNum;
+        state.chFlash[role] = 1;
+        state.chFlash.BUS = 1;
+
+        const barIn8 = ((barFloat - 1) % 8) + 1;
+        state.scatterPts.push({ role, bar: barIn8, db: Math.max(-18, Math.min(0, db)), age: 0 });
+        if (state.scatterPts.length > 220) state.scatterPts.shift();
+
+        $(`ht-${role}-n`).textContent = st.hits;
+        const dbEl = $(`ht-${role}-db`);
+        dbEl.textContent = st.peakDb.toFixed(1);
+        dbEl.classList.toggle('peak-hot', st.peakDb >= -1.0);
+        $(`ht-${role}-bar`).textContent = st.lastBar;
+      }
+
+      function prepopulateScatter() {
+        state.scatterPts = [];
+        const barSec = (60 / state.bpm) * 4;
+        for (const n of state.midiNotes) {
+          if (n.role === 'SYNTH' || n.time > barSec * 8) continue;
+          const db = -18 + (n.vel / 127) * 18;
+          state.scatterPts.push({ role: n.role, bar: (n.time / barSec) + 1, db, age: 1 });
+        }
+      }
+
+      /* =========================================================
+         PLAYBACK & SYNC
+         ========================================================= */
+      function stopAudioNode() {
+        if (audioSource) {
+          try { audioSource.stop(); } catch (e) {}
+          try { audioSource.disconnect(); } catch (e) {}
+          audioSource = null;
+        }
+      }
+
+      function play() {
+        ensureAudio();
+        stopAudioNode();
+        if (state.audioBuffer) {
+          audioSource = audioCtx.createBufferSource();
+          audioSource.buffer = state.audioBuffer;
+          audioSource.loop = state.loop;
+          audioSource.connect(masterGain);
+          audioSource.start(0, Math.max(0, Math.min(state.playheadSec, state.audioBuffer.duration - 0.01)));
+          state.duration = state.audioBuffer.duration;
+        }
+        state.isPlaying = true;
+        state.lastFrameMs = performance.now();
+        const tTarget = state.playheadSec - state.midiOffsetMs / 1000;
+        state.nextNoteIdx = state.midiNotes.findIndex((n) => n.time >= tTarget);
+        if (state.nextNoteIdx === -1) state.nextNoteIdx = state.midiNotes.length;
+        $('playBtn').textContent = 'pause';
+        $('playBtn').classList.add('active');
+        if (state.vidSync && state.vidUrl) $('loopVideo').play().catch(() => {});
+      }
+
+      function pause() {
+        stopAudioNode();
+        state.isPlaying = false;
+        $('playBtn').textContent = 'play';
+        $('playBtn').classList.remove('active');
+        if (state.vidSync && state.vidUrl) $('loopVideo').pause();
+      }
+
+      function seek(sec) {
+        state.playheadSec = Math.max(0, Math.min(sec, state.duration || 1));
+        if (state.isPlaying) play();
+        else {
+          const tTarget = state.playheadSec - state.midiOffsetMs / 1000;
+          state.nextNoteIdx = state.midiNotes.findIndex((n) => n.time >= tTarget);
+          if (state.nextNoteIdx === -1) state.nextNoteIdx = state.midiNotes.length;
+          updateTimeUI();
+        }
+      }
+
+      function fmtTime(s) {
+        s = Math.max(0, s);
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+      }
+
+      function updateTimeUI() {
+        const ratio = state.duration > 0 ? state.playheadSec / state.duration : 0;
+        $('scrubSlider').value = Math.round(ratio * 1000);
+        $('timeCur').textContent = fmtTime(state.playheadSec);
+        $('timeDur').textContent = fmtTime(state.duration);
+        const beats = (state.playheadSec * state.bpm) / 60;
+        const bar = String((Math.floor(beats / 4) % 99) + 1).padStart(2, '0');
+        const beat = (Math.floor(beats % 4) + 1);
+        $('topReadout').textContent = `${Math.round(state.bpm)} · ${bar}.${beat}`;
+      }
+
+      /* =========================================================
+         HIGH-DPI CANVAS HELPER
+         ========================================================= */
+      function fitCanvas(cv) {
+        const r = cv.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(10, Math.floor(r.width));
+        const h = Math.max(10, Math.floor(r.height));
+        if (cv.width !== w * dpr || cv.height !== h * dpr) {
+          cv.width = w * dpr;
+          cv.height = h * dpr;
+        }
+        const ctx = cv.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w, h };
+      }
+
+      function cssVar(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      }
+
+      /* =========================================================
+         RENDERERS
+         ========================================================= */
+      function drawScatter() {
+        const { ctx, w, h } = fitCanvas($('scatterCanvas'));
+        const bg = cssVar('--bg'), ink = cssVar('--ink'), line = cssVar('--line'), acc = state.accent;
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+        const pL = 32, pR = 12, pT = 16, pB = 24;
+        const pw = w - pL - pR, ph = h - pT - pB;
+
+        ctx.strokeStyle = line;
+        ctx.lineWidth = 1;
+        ctx.font = '10px "SF Mono", ui-monospace, Menlo, monospace';
+        ctx.fillStyle = ink;
+        ctx.textAlign = 'right';
+        for (let db = 0; db >= -18; db -= 3) {
+          const y = pT + ((-db) / 18) * ph;
+          ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(pL + pw, y); ctx.stroke();
+          ctx.fillText(String(db), pL - 6, y + 3);
+        }
+        ctx.fillText('dB', pL - 6, pT - 4);
+
+        ctx.textAlign = 'center';
+        for (let b = 1; b <= 8; b++) {
+          const x = pL + ((b - 1) / 8) * pw;
+          ctx.fillText(String(b), x + pw / 16, h - 7);
+        }
+        ctx.textAlign = 'right';
+        ctx.fillText('BAR', w - 4, h - 7);
+
+        // Outer frame
+        ctx.strokeStyle = ink;
+        ctx.strokeRect(pL, pT, pw, ph);
+
+        // Dotted playhead cursor
+        const barSec = (60 / state.bpm) * 4;
+        const barIn8 = (state.playheadSec / barSec) % 8;
+        const px = pL + (barIn8 / 8) * pw;
+        ctx.save();
+        ctx.setLineDash([2, 3]);
+        ctx.strokeStyle = acc;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath(); ctx.moveTo(px, pT); ctx.lineTo(px, pT + ph); ctx.stroke();
+        ctx.restore();
+
+        // Hit markers
+        for (const p of state.scatterPts) {
+          const x = pL + ((p.bar - 1) / 8) * pw;
+          const y = pT + ((-Math.max(-18, Math.min(0, p.db))) / 18) * ph;
+          const col = p.age < 0.35 ? acc : ink;
+          ctx.strokeStyle = col;
+          ctx.fillStyle = col;
+          ctx.lineWidth = 1.2;
+          if (p.role === 'KICK') {
+            ctx.beginPath(); ctx.arc(x, y, 2.8, 0, Math.PI * 2); ctx.fill();
+          } else if (p.role === '808') {
+            ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.stroke();
+          } else if (p.role === 'SNARE') {
+            ctx.beginPath(); ctx.moveTo(x, y - 3.4); ctx.lineTo(x - 3.2, y + 2.8); ctx.lineTo(x + 3.2, y + 2.8); ctx.closePath(); ctx.fill();
+          } else {
+            ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.lineTo(x + 3, y); ctx.moveTo(x, y - 3); ctx.lineTo(x, y + 3); ctx.stroke();
+          }
+        }
+      }
+
+      function drawWaveform() {
+        // Scope
+        const s = fitCanvas($('scopeCanvas'));
+        const bg = cssVar('--bg'), line = cssVar('--line'), acc = state.accent;
+        s.ctx.fillStyle = bg; s.ctx.fillRect(0, 0, s.w, s.h);
+        s.ctx.strokeStyle = line; s.ctx.lineWidth = 1;
+        s.ctx.beginPath(); s.ctx.moveTo(0, s.h / 2); s.ctx.lineTo(s.w, s.h / 2); s.ctx.stroke();
+
+        s.ctx.strokeStyle = acc; s.ctx.lineWidth = 1.5;
+        s.ctx.beginPath();
+        for (let i = 0; i < timeData.length; i++) {
+          const x = (i / (timeData.length - 1)) * s.w;
+          const y = s.h / 2 + ((timeData[i] - 128) / 128) * (s.h * 0.44);
+          if (i === 0) s.ctx.moveTo(x, y); else s.ctx.lineTo(x, y);
+        }
+        s.ctx.stroke();
+
+        // Overview
+        const o = fitCanvas($('overviewCanvas'));
+        o.ctx.fillStyle = bg; o.ctx.fillRect(0, 0, o.w, o.h);
+        const mid = o.h / 2;
+        const n = state.wavePeaks.length;
+        const ratio = state.duration > 0 ? state.playheadSec / state.duration : 0;
+        const played = Math.floor(ratio * n);
+        const bw = o.w / n;
+        for (let i = 0; i < n; i++) {
+          const amp = Math.max(0.06, state.wavePeaks[i]) * (o.h * 0.42);
+          o.ctx.fillStyle = i <= played ? acc : line;
+          o.ctx.fillRect(i * bw, mid - amp, Math.max(1, bw - 0.5), amp * 2);
+        }
+        const px = ratio * o.w;
+        o.ctx.strokeStyle = acc; o.ctx.lineWidth = 1.5;
+        o.ctx.beginPath(); o.ctx.moveTo(px, 0); o.ctx.lineTo(px, o.h); o.ctx.stroke();
+      }
+
+      const specOff = document.createElement('canvas');
+      function drawSpectrogram() {
+        const { ctx, w, h } = fitCanvas($('specCanvas'));
+        const [br, bg_, bb] = state.bgRgb;
+        const [ir, ig, ib] = state.inkRgb;
+        const [ar, ag, ab] = state.accentRgb;
+
+        if (specOff.width !== Math.floor(w) || specOff.height !== Math.floor(h)) {
+          specOff.width = Math.max(10, Math.floor(w));
+          specOff.height = Math.max(10, Math.floor(h));
+          const oc = specOff.getContext('2d');
+          oc.fillStyle = `rgb(${br},${bg_},${bb})`;
+          oc.fillRect(0, 0, specOff.width, specOff.height);
+        }
+
+        const oc = specOff.getContext('2d');
+        const sw = specOff.width, sh = specOff.height;
+        oc.drawImage(specOff, 2, 0, sw - 2, sh, 0, 0, sw - 2, sh);
+
+        const bins = freqData.length;
+        for (let y = 0; y < sh; y++) {
+          const norm = 1 - y / sh;
+          const bin = state.specScale === 'log'
+            ? Math.min(bins - 1, Math.floor(Math.pow(norm, 2.2) * bins))
+            : Math.min(bins - 1, Math.floor(norm * bins));
+          const v = Math.min(1, (freqData[bin] / 255) * state.specGain);
+          let r, g, b;
+          if (v < 0.45) {
+            const t = v / 0.45;
+            r = Math.round(br + (ir - br) * t * 0.35);
+            g = Math.round(bg_ + (ig - bg_) * t * 0.35);
+            b = Math.round(bb + (ib - bb) * t * 0.35);
+          } else {
+            const t = (v - 0.45) / 0.55;
+            r = Math.round(br + (ar - br) * t);
+            g = Math.round(bg_ + (ag - bg_) * t);
+            b = Math.round(bb + (ab - bb) * t);
+          }
+          oc.fillStyle = `rgb(${r},${g},${b})`;
+          oc.fillRect(sw - 2, y, 2, 1);
+        }
+
+        ctx.drawImage(specOff, 0, 0, w, h);
+
+        // Minimal frequency labels
+        ctx.font = '9px "SF Mono", ui-monospace, Menlo, monospace';
+        ctx.fillStyle = cssVar('--ink-muted');
+        ctx.textAlign = 'left';
+        [['12k', 0.1], ['4k', 0.28], ['1k', 0.5], ['250', 0.72], ['60', 0.92]].forEach(([lbl, fy]) => {
+          ctx.fillText(lbl, 5, h * fy);
+        });
+      }
+
+      function drawMidi() {
+        const { ctx, w, h } = fitCanvas($('midiCanvas'));
+        const bg = cssVar('--bg'), line = cssVar('--line'), ink = cssVar('--ink'), acc = state.accent;
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+        const barSec = (60 / state.bpm) * 4;
+        const winSec = barSec * 4;
+        const t0 = state.playheadSec - winSec * 0.2;
+        const t1 = t0 + winSec;
+        const minN = 30, maxN = 78;
+        const nh = h / (maxN - minN);
+
+        ctx.strokeStyle = line; ctx.lineWidth = 1;
+        const bStart = Math.floor(t0 / barSec);
+        for (let b = bStart; b * barSec < t1; b++) {
+          const x = (((b * barSec) - t0) / winSec) * w;
+          if (x >= 0) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        }
+
+        const activeNames = [];
+        for (const n of state.midiNotes) {
+          if (n.time + n.dur < t0 || n.time > t1) continue;
+          const x = ((n.time - t0) / winSec) * w;
+          const nw = Math.max(3, (n.dur / winSec) * w);
+          const y = h - ((n.note - minN) / (maxN - minN)) * h;
+          const hit = state.playheadSec >= n.time && state.playheadSec <= n.time + n.dur;
+          const vNorm = n.vel / 127;
+          ctx.strokeStyle = acc;
+          ctx.fillStyle = acc;
+          if (hit || vNorm > 0.72) {
+            ctx.globalAlpha = hit ? 1 : (0.35 + vNorm * 0.45);
+            ctx.fillRect(x, y - nh * 0.8, nw, Math.max(3, nh * 0.9));
+          } else {
+            ctx.globalAlpha = 0.7;
+            ctx.strokeRect(x, y - nh * 0.8, nw, Math.max(3, nh * 0.9));
+          }
+          if (hit && activeNames.length < 4) {
+            activeNames.push(NOTE_NAMES[n.note % 12] + (Math.floor(n.note / 12) - 1));
+          }
+        }
+        ctx.globalAlpha = 1;
+
+        const px = 0.2 * w;
+        ctx.strokeStyle = ink; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
+        $('midiNotesReadout').textContent = activeNames.length ? activeNames.join(' · ') : '—';
+      }
+
+      function drawTelemetrySlot(canvasEl, type, valEl) {
+        const { ctx, w, h } = fitCanvas(canvasEl);
+        const bg = cssVar('--bg'), line = cssVar('--line'), ink = cssVar('--ink'), acc = state.accent;
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = acc; ctx.fillStyle = acc; ctx.lineWidth = 1.2;
+        let metric = '0.00';
+
+        if (type === 'lissajous.xy') {
+          ctx.strokeStyle = line;
+          ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+          ctx.strokeStyle = acc;
+          ctx.beginPath();
+          let sum = 0;
+          for (let i = 0; i < 120; i++) {
+            const a = (i * 3) % timeData.length;
+            const b = (i * 3 + 28) % timeData.length;
+            const x = w / 2 + ((timeData[a] - 128) / 128) * (w * 0.44);
+            const y = h / 2 + ((timeData[b] - 128) / 128) * (h * 0.44);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            sum += Math.abs(timeData[a] - 128);
+          }
+          ctx.stroke();
+          metric = (sum / (120 * 128)).toFixed(2);
+        } else if (type === 'polar.harmonic') {
+          const cx = w / 2, cy = h / 2, r0 = Math.min(w, h) * 0.4;
+          ctx.strokeStyle = line;
+          ctx.beginPath(); ctx.arc(cx, cy, r0 * 0.5, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx, cy, r0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = acc;
+          ctx.beginPath();
+          let s = 0;
+          for (let k = 0; k < 32; k++) {
+            const ang = (k / 32) * Math.PI * 2;
+            const v = (freqData[k * 4] || 0) / 255;
+            const r = r0 * (0.25 + v * 0.78);
+            const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r;
+            if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            s += v;
+          }
+          ctx.closePath(); ctx.stroke();
+          metric = (s / 32).toFixed(2);
+        } else if (type === 'density.matrix') {
+          const cols = 12, rows = 6, cw = w / cols, rh = h / rows;
+          let onCount = 0;
+          for (let c = 0; c < cols; c++) {
+            const v = (freqData[c * 8] || 0) / 255;
+            const lit = Math.round(v * rows);
+            for (let r = 0; r < rows; r++) {
+              const on = (rows - 1 - r) < lit;
+              if (on) onCount++;
+              ctx.fillStyle = on ? acc : line;
+              ctx.fillRect(c * cw + cw * 0.25, r * rh + rh * 0.25, Math.max(2, cw * 0.5), Math.max(2, rh * 0.5));
+            }
+          }
+          metric = `${Math.round((onCount / (cols * rows)) * 100)}%`;
+        } else if (type === 'step.histogram') {
+          const bars = 16, bw = w / bars;
+          let sum = 0;
+          for (let i = 0; i < bars; i++) {
+            const v = (freqData[i * 5] || 0) / 255;
+            sum += v;
+            const bh = Math.max(2, v * (h - 10));
+            ctx.fillStyle = i % 4 === 0 ? acc : ink;
+            ctx.fillRect(i * bw + 1, h - bh, Math.max(2, bw - 3), bh);
+          }
+          metric = (sum / bars).toFixed(2);
+        } else if (type === 'centroid.drift') {
+          ctx.strokeStyle = line;
+          ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+          ctx.strokeStyle = acc;
+          ctx.beginPath();
+          const n = state.centroidHist.length;
+          for (let i = 0; i < n; i++) {
+            const x = (i / (n - 1)) * w;
+            const y = h - 6 - state.centroidHist[i] * (h - 14);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          metric = state.centroidHist[n - 1].toFixed(2);
+        } else {
+          // entropy.scatter
+          ctx.strokeStyle = line;
+          ctx.strokeRect(6, 6, w - 12, h - 12);
+          ctx.fillStyle = acc;
+          for (let i = 0; i < state.entropyPts.length; i++) {
+            const p = state.entropyPts[i];
+            ctx.globalAlpha = 0.2 + (i / state.entropyPts.length) * 0.8;
+            ctx.fillRect(6 + p.x * (w - 14), 6 + p.y * (h - 14), 3, 3);
+          }
+          ctx.globalAlpha = 1;
+          metric = `${state.entropyPts.length}pt`;
+        }
+        valEl.textContent = metric;
+      }
+
+      /* =========================================================
+         MAIN ANIMATION LOOP
+         ========================================================= */
+      function frame(now) {
+        const dt = Math.min(0.08, (now - (state.lastFrameMs || now)) / 1000);
+        state.lastFrameMs = now;
+
+        if (state.isPlaying) {
+          state.playheadSec += dt;
+          if (state.playheadSec >= state.duration) {
+            if (state.loop) {
+              state.playheadSec = state.playheadSec % state.duration;
+              state.nextNoteIdx = 0;
+              if (state.audioBuffer) play();
+            } else {
+              pause();
+            }
+          }
+          const tMidi = state.playheadSec - state.midiOffsetMs / 1000;
+          while (state.nextNoteIdx < state.midiNotes.length && state.midiNotes[state.nextNoteIdx].time <= tMidi) {
+            const n = state.midiNotes[state.nextNoteIdx++];
+            if (state.demoSynthOn && !state.audioBuffer) triggerVoice(n);
+            if (n.role !== 'SYNTH') recordHit(n.role, -18 + (n.vel / 127) * 18, state.playheadSec);
+          }
+          updateTimeUI();
+        }
+
+        if (analyser) {
+          analyser.getByteTimeDomainData(timeData);
+          analyser.getByteFrequencyData(freqData);
+          let wSum = 0, tSum = 0;
+          for (let i = 0; i < 96; i++) { wSum += i * freqData[i]; tSum += freqData[i]; }
+          const cent = tSum > 0 ? Math.min(1, wSum / (tSum * 96)) : 0;
+          state.centroidHist.copyWithin(0, 1);
+          state.centroidHist[state.centroidHist.length - 1] = cent;
+
+          if (state.isPlaying && state.audioBuffer) {
+            const bands = {
+              KICK: (freqData[2] + freqData[3] + freqData[4]) / 3,
+              '808': (freqData[5] + freqData[6] + freqData[7]) / 3,
+              SNARE: (freqData[22] + freqData[32] + freqData[46]) / 3,
+              HATS: (freqData[180] + freqData[240] + freqData[300]) / 3
+            };
+            for (const ch of ['KICK', '808', 'SNARE', 'HATS']) {
+              if (bands[ch] > 145 && bands[ch] - state.bandPrev[ch] > 28) {
+                recordHit(ch, -18 + (bands[ch] / 255) * 18, state.playheadSec);
+              }
+              state.bandPrev[ch] = bands[ch];
+            }
+          }
+        }
+
+        // Decay ages & routing flashes
+        for (const p of state.scatterPts) p.age = Math.min(1, p.age + dt * 1.6);
+        let busHot = false;
+        for (const ch of ['KICK', '808', 'SNARE', 'HATS']) {
+          state.chFlash[ch] = Math.max(0, state.chFlash[ch] - dt * 5.5);
+          const hot = state.chFlash[ch] > 0.25;
+          if (hot) busHot = true;
+          $(`node-${ch}`).classList.toggle('hit', hot);
+          $(`w-${ch}`).classList.toggle('active', hot);
+          if (hot && (ch === 'SNARE' || ch === 'HATS') && Math.random() < 0.35) {
+            state.entropyPts.push({ x: Math.random(), y: Math.random() });
+            if (state.entropyPts.length > 36) state.entropyPts.shift();
+          }
+        }
+        state.chFlash.BUS = Math.max(0, state.chFlash.BUS - dt * 5.5);
+        ['box-BUS', 'box-EQ', 'box-COMP', 'box-OUT', 'w-EQ', 'w-COMP', 'w-OUT1', 'w-OUT2', 'a-BUS', 'a-EQ', 'a-COMP', 'a-OUT']
+          .forEach((id) => $(id).classList.toggle('active', busHot || state.chFlash.BUS > 0.3));
+
+        // Optional minimal kick pulse on video
+        if (state.vidPulse && state.vidUrl) {
+          const s = 1 + state.chFlash.KICK * 0.028;
+          $('loopVideo').style.transform = `scale(${s.toFixed(4)})`;
+        } else {
+          $('loopVideo').style.transform = '';
+        }
+
+        drawScatter();
+        drawWaveform();
+        drawSpectrogram();
+        drawMidi();
+        drawTelemetrySlot($('telCanvasA'), state.slotA, $('valSlotA'));
+        drawTelemetrySlot($('telCanvasB'), state.slotB, $('valSlotB'));
+
+        requestAnimationFrame(frame);
+      }
+
+      /* =========================================================
+         MODULE ORDER, VISIBILITY & MANAGER
+         ========================================================= */
+      function applyModuleLayout() {
+        const grid = $('modulesGrid');
+        state.modOrder.forEach((id) => {
+          const el = grid.querySelector(`.module[data-id="${id}"]`);
+          if (!el) return;
+          grid.appendChild(el);
+          el.classList.toggle('is-hidden', !!state.modHidden[id]);
+          el.classList.toggle('is-collapsed', !!state.modCollapsed[id]);
+          el.classList.toggle('span-full', !!state.modWide[id]);
+        });
+        renderModuleManager();
+        savePrefs();
+      }
+
+      function renderModuleManager() {
+        const list = $('moduleManagerList');
+        list.innerHTML = '';
+        state.modOrder.forEach((id, idx) => {
+          const row = document.createElement('div');
+          row.className = 'mod-mgr-row';
+          row.innerHTML = `<span>${MOD_META[id]}</span>`;
+          const acts = document.createElement('div');
+          acts.className = 'mod-mgr-actions';
+
+          const mkBtn = (txt, active, fn) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `mgr-btn${active ? ' active' : ''}`;
+            b.textContent = txt;
+            b.addEventListener('click', fn);
+            return b;
+          };
+          acts.appendChild(mkBtn(state.modHidden[id] ? 'off' : 'on', !state.modHidden[id], () => {
+            state.modHidden[id] = !state.modHidden[id]; applyModuleLayout();
+          }));
+          acts.appendChild(mkBtn('↑', false, () => {
+            if (idx > 0) { [state.modOrder[idx - 1], state.modOrder[idx]] = [state.modOrder[idx], state.modOrder[idx - 1]]; applyModuleLayout(); }
+          }));
+          acts.appendChild(mkBtn('↓', false, () => {
+            if (idx < state.modOrder.length - 1) { [state.modOrder[idx + 1], state.modOrder[idx]] = [state.modOrder[idx], state.modOrder[idx + 1]]; applyModuleLayout(); }
+          }));
+          acts.appendChild(mkBtn(state.modWide[id] ? 'full' : 'half', !!state.modWide[id], () => {
+            state.modWide[id] = !state.modWide[id]; applyModuleLayout();
+          }));
+          row.appendChild(acts);
+          list.appendChild(row);
+        });
+      }
+
+      /* =========================================================
+         CLEAN / SCREEN-RECORD MODE
+         ========================================================= */
+      function toggleCleanMode(force) {
+        const next = typeof force === 'boolean' ? force : !state.cleanMode;
+        state.cleanMode = next;
+        document.body.classList.toggle('clean-mode', next);
+        if (next) {
+          $('drawer').classList.remove('open');
+          $('paramsBtn').classList.remove('active');
+          toast('clean mode · double-tap or esc to show controls', 1600);
+        }
+      }
+
+      document.addEventListener('pointerup', (e) => {
+        if (!state.cleanMode) return;
+        const now = performance.now();
+        if (now - state.lastTapUp < 320 && now - state.lastTapUp > 40) {
+          toggleCleanMode(false);
+          state.lastTapUp = 0;
+        } else {
+          state.lastTapUp = now;
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.target.matches('input, select, textarea')) return;
+        if (e.key === 'Escape' || e.key.toLowerCase() === 'h') {
+          toggleCleanMode();
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          if (state.isPlaying) pause(); else play();
+        }
+      });
+
+      /* =========================================================
+         WIRE UI EVENTS
+         ========================================================= */
+      // Build swatches
+      SWATCHES.forEach((sw) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'swatch';
+        b.style.background = sw.hex;
+        b.dataset.hex = sw.hex;
+        b.title = sw.name;
+        b.addEventListener('click', () => { state.accent = sw.hex; syncPalette(); });
+        $('swatchRow').appendChild(b);
+      });
+
+      // Populate telemetry selects
+      TELEMETRY_POOL.forEach((t) => {
+        const oa = document.createElement('option'); oa.value = t; oa.textContent = t; $('selSlotA').appendChild(oa);
+        const ob = document.createElement('option'); ob.value = t; ob.textContent = t; $('selSlotB').appendChild(ob);
+      });
+
+      // Top bar
+      $('playBtn').addEventListener('click', () => { if (state.isPlaying) pause(); else play(); });
+      $('restartBtn').addEventListener('click', () => seek(0));
+      $('paramsBtn').addEventListener('click', () => {
+        const open = $('drawer').classList.toggle('open');
+        $('paramsBtn').classList.toggle('active', open);
+      });
+      $('cleanBtn').addEventListener('click', () => toggleCleanMode(true));
+
+      // Drawer tabs
+      document.querySelectorAll('.d-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.d-tab').forEach((t) => t.classList.toggle('active', t === tab));
+          document.querySelectorAll('.drawer-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab.dataset.tab}`));
+        });
+      });
+
+      // Accent controls
+      $('accentPicker').addEventListener('input', (e) => { state.accent = e.target.value; syncPalette(); });
+      $('accentHex').addEventListener('change', (e) => {
+        const val = e.target.value.startsWith('#') ? e.target.value : `#${e.target.value}`;
+        if (hexToRgb(val)) { state.accent = val; syncPalette(); }
+      });
+
+      $('polLightBtn').addEventListener('click', () => { state.polarity = 'light'; syncPalette(); });
+      $('polDarkBtn').addEventListener('click', () => { state.polarity = 'dark'; syncPalette(); });
+      $('grainBtn').addEventListener('click', () => { state.grain = !state.grain; applyCleanFlags(); savePrefs(); });
+      $('optShowLabels').addEventListener('click', () => { state.optShowLabels = !state.optShowLabels; applyCleanFlags(); savePrefs(); });
+      $('optHideEmptyVid').addEventListener('click', () => { state.optHideEmptyVid = !state.optHideEmptyVid; applyCleanFlags(); savePrefs(); });
+      $('optHideHeader').addEventListener('click', () => { state.optHideHeader = !state.optHideHeader; applyCleanFlags(); savePrefs(); });
+
+      // Header text editing
+      [['inpTitle', 'hdrTitle'], ['inpSub', 'hdrSub'], ['inpMetaL', 'hdrMetaL'], ['inpMetaR', 'hdrMetaR']].forEach(([inp, out]) => {
+        $(inp).addEventListener('input', (e) => { $(out).textContent = e.target.value; savePrefs(); });
+      });
+
+      // Routing mute toggles
+      document.querySelectorAll('.rt-node').forEach((node) => {
+        node.addEventListener('click', () => {
+          const ch = node.dataset.ch;
+          state.chMuted[ch] = !state.chMuted[ch];
+          node.classList.toggle('muted', state.chMuted[ch]);
+        });
+      });
+
+      // Module card tools
+      $('modulesGrid').addEventListener('click', (e) => {
+        const btn = e.target.closest('.mod-tool');
+        if (!btn) return;
+        const id = btn.closest('.module').dataset.id;
+        const idx = state.modOrder.indexOf(id);
+        const act = btn.dataset.act;
+        if (act === 'up' && idx > 0) [state.modOrder[idx - 1], state.modOrder[idx]] = [state.modOrder[idx], state.modOrder[idx - 1]];
+        else if (act === 'down' && idx < state.modOrder.length - 1) [state.modOrder[idx + 1], state.modOrder[idx]] = [state.modOrder[idx], state.modOrder[idx + 1]];
+        else if (act === 'wide') state.modWide[id] = !state.modWide[id];
+        else if (act === 'collapse') state.modCollapsed[id] = !state.modCollapsed[id];
+        else if (act === 'hide') state.modHidden[id] = true;
+        applyModuleLayout();
+      });
+
+      $('resetLayoutBtn').addEventListener('click', () => {
+        state.modOrder = [...DEFAULT_ORDER];
+        state.modHidden = {};
+        state.modCollapsed = {};
+        state.modWide = { telemetry: true };
+        applyModuleLayout();
+      });
+
+      // Sync & IO
+      $('presetSelect').addEventListener('change', (e) => { pause(); state.audioBuffer = null; state.audioName = ''; $('audioFileLabel').textContent = 'none'; buildDemo(e.target.value); updateTimeUI(); });
+      $('loopBtn').addEventListener('click', () => { state.loop = !state.loop; $('loopBtn').textContent = `loop: ${state.loop ? 'on' : 'off'}`; $('loopBtn').classList.toggle('active', state.loop); if (audioSource) audioSource.loop = state.loop; });
+      $('scrubSlider').addEventListener('input', (e) => seek((Number(e.target.value) / 1000) * state.duration));
+      $('overviewFrame').addEventListener('pointerdown', (e) => { const r = e.currentTarget.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * state.duration); });
+
+      $('bpmSlider').addEventListener('input', (e) => { state.bpm = Number(e.target.value); $('bpmInput').value = state.bpm; $('bpmValLabel').textContent = `${state.bpm.toFixed(1)} bpm`; });
+      $('bpmInput').addEventListener('change', (e) => { state.bpm = Math.max(40, Math.min(240, Number(e.target.value) || 140)); $('bpmSlider').value = state.bpm; $('bpmValLabel').textContent = `${state.bpm.toFixed(1)} bpm`; });
+      $('tapBtn').addEventListener('click', () => {
+        const now = performance.now();
+        state.tapTimes = state.tapTimes.filter((t) => now - t < 2400);
+        state.tapTimes.push(now);
+        if (state.tapTimes.length >= 2) {
+          let sum = 0; for (let i = 1; i < state.tapTimes.length; i++) sum += state.tapTimes[i] - state.tapTimes[i - 1];
+          state.bpm = Math.round((60000 / (sum / (state.tapTimes.length - 1))) * 2) / 2;
+          $('bpmSlider').value = state.bpm; $('bpmInput').value = state.bpm; $('bpmValLabel').textContent = `${state.bpm.toFixed(1)} bpm`;
+        }
+      });
+      $('autoBpmBtn').addEventListener('click', () => {
+        if (!state.audioBuffer) { toast('load audio first'); return; }
+        const d = state.audioBuffer.getChannelData(0), sr = state.audioBuffer.sampleRate, win = Math.floor(sr * 0.05);
+        const env = [];
+        for (let i = 0; i < Math.min(d.length, sr * 20); i += win) {
+          let s = 0; for (let j = 0; j < win; j++) s += Math.abs(d[i + j] || 0);
+          env.push(s / win);
+        }
+        let pks = 0; for (let i = 2; i < env.length - 2; i++) if (env[i] > env[i - 1] && env[i] > env[i + 1] && env[i] > 0.12) pks++;
+        state.bpm = Math.max(70, Math.min(180, Math.round((pks / 20) * 60)));
+        $('bpmSlider').value = state.bpm; $('bpmInput').value = state.bpm; $('bpmValLabel').textContent = `${state.bpm.toFixed(1)} bpm`;
+        toast(`estimated ${state.bpm} bpm`);
+      });
+
+      $('offsetSlider').addEventListener('input', (e) => { state.midiOffsetMs = Number(e.target.value); $('offsetLbl').textContent = state.midiOffsetMs; });
+      $('volSlider').addEventListener('input', (e) => { state.masterVol = Number(e.target.value) / 100; $('volLbl').textContent = e.target.value; if (masterGain) masterGain.gain.value = state.masterVol; });
+      $('muteDemoOnMidiBtn').addEventListener('click', () => { state.demoSynthOn = !state.demoSynthOn; $('muteDemoOnMidiBtn').textContent = `synth: ${state.demoSynthOn ? 'on' : 'off'}`; $('muteDemoOnMidiBtn').classList.toggle('active', state.demoSynthOn); });
+
+      $('audioInput').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0]; if (!f) return;
+        try {
+          ensureAudio(); pause();
+          const decoded = await audioCtx.decodeAudioData(await f.arrayBuffer());
+          state.audioBuffer = decoded; state.audioName = f.name; state.duration = decoded.duration;
+          const ch0 = decoded.getChannelData(0), step = Math.max(1, Math.floor(ch0.length / state.wavePeaks.length));
+          for (let i = 0; i < state.wavePeaks.length; i++) {
+            let m = 0; for (let j = 0; j < step; j++) m = Math.max(m, Math.abs(ch0[i * step + j] || 0));
+            state.wavePeaks[i] = m;
+          }
+          $('audioFileLabel').textContent = f.name;
+          updateTimeUI(); toast(`audio loaded: ${f.name}`);
+        } catch (err) { toast('audio decode failed'); }
+      });
+      $('clearAudioBtn').addEventListener('click', () => { pause(); state.audioBuffer = null; state.audioName = ''; $('audioFileLabel').textContent = 'none'; state.wavePeaks.fill(0); buildDemo(state.presetKey); updateTimeUI(); });
+
+      $('midiInput').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0]; if (!f) return;
+        try {
+          const parsed = parseMidi(await f.arrayBuffer());
+          state.midiNotes = parsed.notes; state.midiName = f.name;
+          state.bpm = parsed.bpm || state.bpm;
+          $('bpmSlider').value = state.bpm; $('bpmInput').value = state.bpm; $('bpmValLabel').textContent = `${state.bpm.toFixed(1)} bpm`;
+          if (!state.audioBuffer) state.duration = parsed.duration;
+          $('midiFileLabel').textContent = `${f.name} · ${parsed.notes.length}`;
+          prepopulateScatter(); updateTimeUI(); toast(`midi loaded: ${parsed.notes.length} notes`);
+        } catch (err) { toast('midi parse failed'); }
+      });
+      $('clearMidiBtn').addEventListener('click', () => { buildDemo(state.presetKey); updateTimeUI(); });
+
+      // Spectrogram controls
+      $('specLogBtn').addEventListener('click', () => { state.specScale = 'log'; $('specReadout').textContent = 'log'; $('specLogBtn').classList.add('active'); $('specLinBtn').classList.remove('active'); });
+      $('specLinBtn').addEventListener('click', () => { state.specScale = 'lin'; $('specReadout').textContent = 'lin'; $('specLinBtn').classList.add('active'); $('specLogBtn').classList.remove('active'); });
+      $('specGainSlider').addEventListener('input', (e) => { state.specGain = Number(e.target.value); });
+
+      // Video loop controls & drag-and-drop
+      function loadVideoFile(file) {
+        if (!file) return;
+        if (state.vidUrl) URL.revokeObjectURL(state.vidUrl);
+        state.vidUrl = URL.createObjectURL(file);
+        const v = $('loopVideo');
+        v.src = state.vidUrl;
+        v.muted = state.vidMuted;
+        v.playbackRate = state.vidSpeed;
+        v.play().catch(() => {});
+        $('videoStage').classList.add('has-video');
+        $('modVideo').classList.add('has-media');
+        $('vidReadout').textContent = file.name;
+      }
+
+      $('videoInput').addEventListener('change', (e) => loadVideoFile(e.target.files?.[0]));
+      $('vidClearBtn').addEventListener('click', () => {
+        const v = $('loopVideo'); v.pause(); v.removeAttribute('src'); v.load();
+        if (state.vidUrl) { URL.revokeObjectURL(state.vidUrl); state.vidUrl = ''; }
+        $('videoStage').classList.remove('has-video');
+        $('modVideo').classList.remove('has-media');
+        $('vidReadout').textContent = 'empty';
+      });
+      $('vidMuteBtn').addEventListener('click', () => {
+        state.vidMuted = !state.vidMuted; $('loopVideo').muted = state.vidMuted;
+        $('vidMuteBtn').textContent = state.vidMuted ? 'muted' : 'audio';
+        $('vidMuteBtn').classList.toggle('active', !state.vidMuted);
+      });
+      $('vidSyncBtn').addEventListener('click', () => {
+        state.vidSync = !state.vidSync;
+        $('vidSyncBtn').textContent = `sync: ${state.vidSync ? 'on' : 'off'}`;
+        $('vidSyncBtn').classList.toggle('active', state.vidSync);
+      });
+      $('vidPulseBtn').addEventListener('click', () => {
+        state.vidPulse = !state.vidPulse;
+        $('vidPulseBtn').textContent = `pulse: ${state.vidPulse ? 'on' : 'off'}`;
+        $('vidPulseBtn').classList.toggle('active', state.vidPulse);
+      });
+      document.querySelectorAll('[data-var]').forEach((b) => b.addEventListener('click', () => {
+        const st = $('videoStage');
+        ['ar-16-9', 'ar-4-3', 'ar-1-1', 'ar-9-16'].forEach((c) => st.classList.remove(c));
+        if (b.dataset.var !== 'auto') st.classList.add(b.dataset.var);
+        document.querySelectorAll('[data-var]').forEach((x) => x.classList.toggle('active', x === b));
+      }));
+      document.querySelectorAll('[data-vspd]').forEach((b) => b.addEventListener('click', () => {
+        state.vidSpeed = Number(b.dataset.vspd);
+        $('loopVideo').playbackRate = state.vidSpeed;
+        document.querySelectorAll('[data-vspd]').forEach((x) => x.classList.toggle('active', x === b));
+      }));
+      document.querySelectorAll('[data-vflt]').forEach((b) => b.addEventListener('click', () => {
+        state.vidFilter = b.dataset.vflt;
+        const v = $('loopVideo');
+        v.classList.remove('flt-mono', 'flt-accent', 'flt-contrast');
+        if (state.vidFilter !== 'clean') v.classList.add(`flt-${state.vidFilter}`);
+        document.querySelectorAll('[data-vflt]').forEach((x) => x.classList.toggle('active', x === b));
+      }));
+
+      const vStage = $('videoStage');
+      ['dragenter', 'dragover'].forEach((ev) => vStage.addEventListener(ev, (e) => { e.preventDefault(); vStage.classList.add('drag-over'); }));
+      ['dragleave', 'drop'].forEach((ev) => vStage.addEventListener(ev, (e) => { e.preventDefault(); vStage.classList.remove('drag-over'); }));
+      vStage.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f && f.type.startsWith('video/')) loadVideoFile(f); });
+
+      // Telemetry controls
+      function syncTelLabels() {
+        $('selSlotA').value = state.slotA; $('selSlotB').value = state.slotB;
+        $('lblSlotA').textContent = state.slotA; $('lblSlotB').textContent = state.slotB;
+      }
+      $('selSlotA').addEventListener('change', (e) => { state.slotA = e.target.value; syncTelLabels(); savePrefs(); });
+      $('selSlotB').addEventListener('change', (e) => { state.slotB = e.target.value; syncTelLabels(); savePrefs(); });
+      $('shuffleTelBtn').addEventListener('click', () => {
+        const pool = [...TELEMETRY_POOL].sort(() => Math.random() - 0.5);
+        state.slotA = pool[0]; state.slotB = pool[1];
+        syncTelLabels(); savePrefs();
+      });
+
+      // Boot
+      loadPrefs();
+      syncPalette();
+      applyCleanFlags();
+      applyModuleLayout();
+      syncTelLabels();
+      buildDemo('akira');
+      updateTimeUI();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
