@@ -10,22 +10,22 @@
        Only --bg, neutral --ink/--line, and ONE editable --accent
        ========================================================= */
     :root {
-      --bg: #f6f6f4;
-      --surface: #ffffff;
-      --ink: #0d0d0d;
-      --ink-muted: #6e6e6a;
-      --line: #d4d4d0;
-      --line-strong: #0d0d0d;
+      --bg: #f3f3ef;
+      --surface: #fafaf7;
+      --ink: #111111;
+      --ink-muted: #666662;
+      --line: #d4d4ce;
+      --line-strong: #111111;
 
-      /* Single editable accent (updated dynamically via JS) */
-      --accent: #e61919;
-      --accent-rgb: 230, 25, 25;
-      --accent-soft: rgba(230, 25, 25, 0.12);
+      /* Single editable accent (default cobalt #0b63f0) */
+      --accent: #0b63f0;
+      --accent-rgb: 11, 99, 240;
+      --accent-soft: rgba(11, 99, 240, 0.12);
       --accent-ink: #ffffff;
 
       --grain-op: 0.032;
       --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-      --font-mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+      --font-mono: 'Space Mono', 'Courier New', ui-monospace, monospace;
       --safe-t: env(safe-area-inset-top, 0px);
       --safe-b: env(safe-area-inset-bottom, 0px);
       --safe-l: env(safe-area-inset-left, 0px);
@@ -33,12 +33,12 @@
     }
 
     html[data-polarity="dark"] {
-      --bg: #080808;
-      --surface: #111110;
-      --ink: #ededeb;
-      --ink-muted: #8a8a84;
-      --line: #262624;
-      --line-strong: #ededeb;
+      --bg: #0c0c0b;
+      --surface: #131311;
+      --ink: #f1f1ed;
+      --ink-muted: #7a7a76;
+      --line: #2a2a26;
+      --line-strong: #e4e4de;
       --grain-op: 0.048;
     }
 
@@ -926,12 +926,12 @@
       <div class="ctrl-group">
         <div class="ctrl-label">
           <span>single accent color</span>
-          <span class="mono" id="accentReadout">#e61919</span>
+          <span class="mono" id="accentReadout">#0b63f0</span>
         </div>
         <div class="swatch-row" id="swatchRow"></div>
         <div class="row-wrap">
-          <input type="color" id="accentPicker" class="color-native" value="#e61919" aria-label="Custom accent color" />
-          <input type="text" id="accentHex" class="field" value="#e61919" style="max-width:110px;" aria-label="Hex accent color" />
+          <input type="color" id="accentPicker" class="color-native" value="#0b63f0" aria-label="Custom accent color" />
+          <input type="text" id="accentHex" class="field" value="#0b63f0" style="max-width:110px;" aria-label="Hex accent color" />
         </div>
       </div>
 
@@ -996,11 +996,12 @@
 
       <div class="ctrl-group">
         <div class="ctrl-label">
-          <span>midi import (smf 0/1)</span>
+          <span>project import (.flp / .zip / .json / .mid)</span>
           <span id="midiFileLabel" class="mono">demo</span>
         </div>
         <div class="row-wrap">
-          <label class="chip file-btn">load midi +<input type="file" id="midiInput" accept=".mid,.midi" /></label>
+          <label class="chip file-btn">load flp/mid +<input type="file" id="midiInput" accept=".flp,.zip,.json,.mid,.midi" /></label>
+          <button class="chip" id="expMidBtn" type="button">exp.mid</button>
           <button class="chip" id="clearMidiBtn" type="button">clear</button>
           <button class="chip active" id="muteDemoOnMidiBtn" type="button">synth: on</button>
         </div>
@@ -1142,17 +1143,13 @@
               <tr><td>808</td><td id="ht-808-n">0</td><td id="ht-808-db">—</td><td id="ht-808-bar">—</td></tr>
               <tr><td>SNARE</td><td id="ht-SNARE-n">0</td><td id="ht-SNARE-db">—</td><td id="ht-SNARE-bar">—</td></tr>
               <tr><td>HATS</td><td id="ht-HATS-n">0</td><td id="ht-HATS-db">—</td><td id="ht-HATS-bar">—</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </article>
-
-      <!-- 02. PEAK SCATTER PLOT -->
-      <article class="module" data-id="scatter">
+      <!-- 06. MIDI VISUALIZER (DUAL MODE: LANES / ROLL / BOTH + CHANNELS) -->
+      <article class="module span-full" data-id="midi">
         <div class="mod-head">
           <div class="mod-head-left">
-            <span class="mod-num">02</span>
-            <span class="mod-label">peak.scatter</span>
+            <span class="mod-num">06</span>
+            <span class="mod-label">midi.visualizer</span>
+            <span class="mod-readout" id="midiNotesReadout">—</span>
           </div>
           <div class="mod-tools">
             <button class="mod-tool" data-act="up" type="button">↑</button>
@@ -1163,14 +1160,18 @@
           </div>
         </div>
         <div class="mod-body">
-          <div class="canvas-frame" style="height:224px;">
-            <canvas id="scatterCanvas"></canvas>
+          <div class="mod-controls">
+            <button class="chip sm active" data-mmode="both" type="button">both</button>
+            <button class="chip sm" data-mmode="lanes" type="button">lanes</button>
+            <button class="chip sm" data-mmode="roll" type="button">roll</button>
+            <button class="chip sm" id="midiExpBtn" type="button">exp.mid</button>
+            <button class="chip sm" id="toggleChBtn" type="button" style="margin-left:auto;">channels</button>
           </div>
-          <div class="scatter-legend">
-            <span>● KICK</span>
-            <span>○ 808</span>
-            <span>▲ SNARE</span>
-            <span>+ HAT</span>
+          <div class="canvas-frame" style="height:280px;" id="midiFrame">
+            <canvas id="midiCanvas"></canvas>
+          </div>
+          <div id="flpChannelsPanel" class="mod-controls" style="display:none;flex-direction:column;align-items:stretch;gap:4px;max-height:180px;overflow-y:auto;">
+            <div id="flpChList" style="display:flex;flex-direction:column;gap:2px;"></div>
           </div>
         </div>
       </article>
@@ -1357,13 +1358,12 @@
          ========================================================= */
       const STORAGE_KEY = 'akira_vis_minimal_v1';
       const SWATCHES = [
-        { name: 'signal red', hex: '#e61919' },
-        { name: 'cobalt', hex: '#0f3dff' },
-        { name: 'acid green', hex: '#22d600' },
-        { name: 'intl orange', hex: '#ff4d00' },
-        { name: 'electric cyan', hex: '#00a8ff' },
-        { name: 'uv violet', hex: '#7028ff' },
-        { name: 'mono ink', hex: '#0d0d0d' }
+        { name: 'cobalt', hex: '#0b63f0' },
+        { name: 'signal red', hex: '#e8191a' },
+        { name: 'acid green', hex: '#18d95b' },
+        { name: 'signal orange', hex: '#ff6600' },
+        { name: 'mono ink', hex: '#111111' },
+        { name: 'pure white', hex: '#ffffff' }
       ];
       const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
       const TELEMETRY_POOL = [
@@ -1387,10 +1387,10 @@
 
       const state = {
         polarity: 'light',
-        accent: '#e61919',
-        accentRgb: [230, 25, 25],
-        bgRgb: [246, 246, 244],
-        inkRgb: [13, 13, 13],
+        accent: '#0b63f0',
+        accentRgb: [11, 99, 240],
+        bgRgb: [243, 243, 239],
+        inkRgb: [17, 17, 17],
         grain: false,
         optShowLabels: true,
         optHideEmptyVid: true,
@@ -1400,6 +1400,7 @@
         isPlaying: false,
         loop: true,
         bpm: 140,
+        ppq: 96,
         keyLabel: 'FMIN',
         playheadSec: 0,
         duration: (8 * 4 * 60) / 140,
@@ -1411,7 +1412,12 @@
         audioBuffer: null,
         audioName: '',
         midiName: '',
+        midiMode: 'both',
         midiNotes: [],
+        flpChannels: [],
+        flpById: {},
+        flpGlow: {},
+        flpRings: [],
         nextNoteIdx: 0,
         wavePeaks: new Float32Array(256),
 
@@ -1455,16 +1461,334 @@
       const $ = (id) => document.getElementById(id);
 
       /* =========================================================
-         COLOR UTILITIES (DYNAMIC SINGLE-ACCENT SYSTEM)
+         EXACT FL STUDIO .FLP / .ZIP / .JSON PARSER (flp_visualizer.html)
          ========================================================= */
-      function hexToRgb(hex) {
-        const clean = hex.replace('#', '').trim();
-        if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
-        return [
-          parseInt(clean.slice(0, 2), 16),
-          parseInt(clean.slice(2, 4), 16),
-          parseInt(clean.slice(4, 6), 16)
-        ];
+      const E_CHAN_TYPE=21,E_NEWCHAN=64,E_NEWPAT=65,E_TEMPO_COARSE=66,E_TEMPO_FINE=93,E_NEW_ARR=99,E_TEMPO=156;
+      const T_CHAN_NAME=192,T_PAT_NAME=193,T_SAMPLE=196,T_VERSION=199,T_DEF_PLUGIN=201,T_PLUGIN_NAME=203,D_PAT_NOTES=224,D_PLAYLIST=233;
+      const ROLE_HINTS=[["kick",["kick","bd","bassdrum","kik"]],["snare",["snare","sd","clap","rim","rimshot"]],
+        ["hat",["hat","hh","hihat","cymbal","ride","crash","oh","ch"]],["perc",["perc","tom","shaker","conga","bongo","tamb"]],["bass",["bass","808","sub"]]];
+
+      function* readEvents(u,pos,end){
+        const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);
+        while(pos<end){
+          const id=u[pos++];let val;
+          if(id<64){val=u[pos];pos+=1}
+          else if(id<128){val=dv.getUint16(pos,true);pos+=2}
+          else if(id<192){val=dv.getUint32(pos,true);pos+=4}
+          else{let size=0,shift=0,b;
+            do{b=u[pos++];size+=(b&0x7f)*2**shift;shift+=7}while((b&0x80)&&pos<end);
+            val=u.subarray(pos,pos+size);pos+=size}
+          if(pos>u.length)return;
+          yield [id,val];
+        }
+      }
+      const decText=(raw,u16)=>new TextDecoder(u16?"utf-16le":"windows-1252").decode(raw).split("\0")[0];
+      function guessRole(...texts){
+        const tok=new Set();
+        texts.forEach(t=>{if(t)t.toLowerCase().split(/[^a-z0-9]+/).forEach(x=>{if(x)tok.add(x)})});
+        if(tok.has("bass")&&tok.has("drum"))return"kick";
+        for(const [role,hints] of ROLE_HINTS)if(hints.some(h=>tok.has(h)))return role;
+        return null;
+      }
+      function parsePlaylist(val){
+        const dv=new DataView(val.buffer,val.byteOffset,val.byteLength),hits=[];
+        for(let o=0;o<=val.length-32;o+=4){
+          if(val[o+4]!==0x00||val[o+5]!==0x50)continue;
+          const position=dv.getUint32(o,true),idx=dv.getUint16(o+6,true),length=dv.getUint32(o+8,true),
+            rvidx=dv.getUint16(o+12,true),so=dv.getUint32(o+24,true);
+          if(rvidx>500||position>=0x80000000||length>=0x80000000||idx===0)continue;
+          hits.push({o,position,idx,length,rvidx,so});
+        }
+        const items=[];
+        for(const h of hits){
+          if(h.idx<=0x5000)continue;
+          items.push({position:h.position,length:h.length,pattern:h.idx-0x5000,track:500-h.rvidx,start_offset:h.so<0x80000000?h.so:0});
+        }
+        return items;
+      }
+      function parseFlp(buf){
+        if(!(buf[0]===0x46&&buf[1]===0x4c&&buf[2]===0x68&&buf[3]===0x64))throw new Error("not an flp file (missing FLhd header).");
+        const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+        const hlen=dv.getUint32(4,true),ppq=dv.getUint16(12,true)||96;
+        let pos=8+hlen;
+        if(!(buf[pos]===0x46&&buf[pos+1]===0x4c&&buf[pos+2]===0x64&&buf[pos+3]===0x74))throw new Error("FLdt data chunk not found.");
+        const start=pos+8,end=Math.min(start+dv.getUint32(pos+4,true),buf.length);
+        const proj={ppq,bpm:null},channels={},patterns={};let arrangements=[],curArr=null,curChan=null,curPat=null,u16=true,tc=null,tf=null;
+        try{
+          for(const [id,val] of readEvents(buf,start,end)){
+            if(id===T_VERSION){const v=decText(val,false);try{const n=v.split(".").slice(0,2).map(Number);if(n.every(Number.isFinite))u16=n[0]>11||(n[0]===11&&n[1]>=5)}catch{}}
+            else if(id===E_TEMPO)proj.bpm=val/1000;
+            else if(id===E_TEMPO_COARSE)tc=val;
+            else if(id===E_TEMPO_FINE)tf=val;
+            else if(id===E_NEWCHAN){curChan=val;channels[val]=channels[val]||{id:val,name:null,plugin:null,plugin_name:null,sample:null}}
+            else if(id===E_NEWPAT){curPat=val;patterns[val]=patterns[val]||{id:val,notes:[]}}
+            else if(id===T_CHAN_NAME&&curChan!==null)channels[curChan].name=decText(val,u16);
+            else if(id===T_SAMPLE&&curChan!==null&&!channels[curChan].sample)channels[curChan].sample=decText(val,u16);
+            else if(id===T_DEF_PLUGIN&&curChan!==null&&!arrangements.length){if(!channels[curChan].plugin)channels[curChan].plugin=decText(val,u16)}
+            else if(id===T_PLUGIN_NAME&&curChan!==null&&!arrangements.length){if(!channels[curChan].plugin_name)channels[curChan].plugin_name=decText(val,u16)}
+            else if(id===D_PAT_NOTES&&curPat!==null){
+              const nd=new DataView(val.buffer,val.byteOffset,val.byteLength);
+              for(let i=0;i+24<=val.length;i+=24)patterns[curPat].notes.push({position:nd.getUint32(i,true),channel:nd.getUint16(i+6,true),length:nd.getUint32(i+8,true),key:nd.getUint16(i+12,true),velocity:val[i+21]});
+            }
+            else if(id===E_NEW_ARR){curArr={items:[]};arrangements.push(curArr)}
+            else if(id===D_PLAYLIST){if(!curArr){curArr={items:[]};arrangements.push(curArr)}curArr.items.push(...parsePlaylist(val))}
+          }
+        }catch(e){if(!(e instanceof RangeError))throw e}
+        for(const c of Object.values(channels))c.name=c.name||c.plugin_name||c.plugin;
+        if(proj.bpm===null)proj.bpm=tc?tc+(tf||0)/1000:120;
+        return{proj,channels,patterns,arrangements};
+      }
+      function patLen(p,ppq){
+        const bar=ppq*4;if(!p.notes.length)return bar;
+        let last=0;for(const n of p.notes)last=Math.max(last,n.position+Math.max(n.length,1));
+        return Math.max(bar,Math.ceil(last/bar)*bar);
+      }
+      function buildEvents(proj,patterns,items,loop=true,only=null){
+        const spt=60/(proj.bpm*proj.ppq),out=[];
+        const emit=(tick,n)=>out.push({t:tick*spt,tick,channel:n.channel,key:n.key,dur:n.length*spt,vel:n.velocity});
+        if(only!==null){const p=patterns[only];if(p)p.notes.forEach(n=>emit(n.position,n))}
+        else for(const it of items){
+          const p=patterns[it.pattern];if(!p||!p.notes.length)continue;
+          const so=it.start_offset,len=it.length,pl=patLen(p,proj.ppq);
+          if(loop){for(let rep=Math.floor(so/pl);rep<=Math.floor((so+len-1)/pl);rep++)for(const n of p.notes){
+            const rel=rep*pl+n.position-so;if(rel>=0&&rel<len)emit(it.position+rel,n)}}
+          else for(const n of p.notes){const rel=n.position-so;if(rel>=0&&rel<len)emit(it.position+rel,n)}
+        }
+        out.sort((a,b)=>a.tick-b.tick||a.channel-b.channel);
+        return out;
+      }
+      function runFlp(buf){
+        const{proj,channels,patterns,arrangements}=parseFlp(buf);
+        let items=[];
+        if(arrangements.length)items=arrangements.reduce((a,b)=>b.items.length>a.items.length?b:a).items;
+        let events=buildEvents(proj,patterns,items);
+        if(!events.length){
+          const ps=Object.values(patterns);
+          if(ps.length)events=buildEvents(proj,patterns,[],true,ps.reduce((a,b)=>b.notes.length>a.notes.length?b:a).id);
+        }
+        const chOut=Object.values(channels).sort((a,b)=>a.id-b.id).map(c=>{
+          const base=(c.sample||"").replace(/\\/g,"/").split("/").pop();
+          return{id:c.id,name:c.name,role_guess:guessRole(c.name,base,c.plugin)}});
+        return{meta:{bpm:proj.bpm,ppq:proj.ppq},channels:chOut,events};
+      }
+      async function extractFlpFromZip(u){
+        const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);let e=-1;
+        for(let i=u.length-22;i>=Math.max(0,u.length-65558);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+        if(e<0)throw new Error("zip cannot be read.");
+        const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
+        for(let i=0;i<n;i++){
+          if(dv.getUint32(p,true)!==0x02014b50)break;
+          const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+          const name=new TextDecoder().decode(u.subarray(p+46,p+46+nl));
+          p+=46+nl+xl+cl;
+          if(!name.toLowerCase().endsWith(".flp"))continue;
+          const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),raw=u.subarray(ds,ds+csize);
+          if(method===0)return raw;
+          if(method===8){
+            if(typeof DecompressionStream==="undefined")throw new Error("browser cannot decompress zip: extract .flp directly.");
+            return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+          }
+          throw new Error("unsupported zip compression: extract .flp directly.");
+        }
+        throw new Error("no .flp found inside zip.");
+      }
+      async function readProject(f){
+        const u=new Uint8Array(await f.arrayBuffer());
+        let d;
+        if(u[0]===0x46&&u[1]===0x4c&&u[2]===0x68&&u[3]===0x64)d=runFlp(u);
+        else if(u[0]===0x50&&u[1]===0x4b)d=runFlp(await extractFlpFromZip(u));
+        else{
+          try{d=JSON.parse(new TextDecoder().decode(u))}catch{throw new Error("unrecognized format: use .flp, .zip, or .json.")}
+          if(!d.events||!d.channels)throw new Error("json missing events/channels.");
+        }
+        if(!d.events.length)throw new Error("no notes found in project.");
+        return d;
+      }
+
+      /* =========================================================
+         BINARY STANDARD MIDI (SMF FORMAT 1) EXPORTER
+         ========================================================= */
+      function writeVLQ(val) {
+        const bytes = [val & 0x7f];
+        let v = val >>> 7;
+        while (v > 0) { bytes.unshift((v & 0x7f) | 0x80); v >>>= 7; }
+        return bytes;
+      }
+      function u16BE(v) { return [(v >>> 8) & 0xff, v & 0xff]; }
+      function u32BE(v) { return [(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff]; }
+
+      function exportMidi() {
+        if (!state.midiNotes.length) { toast('no notes to export'); return; }
+        const ppq = state.ppq || 96;
+        const bpm = state.bpm || 120;
+        const tempoUs = Math.max(100000, Math.round(60000000 / bpm));
+        const tps = (bpm / 60) * ppq;
+
+        // Group notes by channel
+        const byCh = new Map();
+        for (const n of state.midiNotes) {
+          const cid = n.ch ?? 0;
+          if (!byCh.has(cid)) byCh.set(cid, []);
+          byCh.get(cid).push(n);
+        }
+
+        const tracks = [];
+        // Track 0: Tempo meta
+        const t0 = [0x00, 0xff, 0x51, 0x03, (tempoUs >>> 16) & 0xff, (tempoUs >>> 8) & 0xff, tempoUs & 0xff, 0x00, 0xff, 0x2f, 0x00];
+        tracks.push([0x4d, 0x54, 0x72, 0x6b, ...u32BE(t0.length), ...t0]);
+
+        let chIdx = 0;
+        for (const [cid, list] of byCh.entries()) {
+          const chMeta = state.flpById[cid];
+          const isDrum = chMeta && (chMeta.busRole === 'KICK' || chMeta.busRole === 'SNARE' || chMeta.busRole === 'HATS');
+          const mCh = isDrum ? 9 : (chIdx++ % 15);
+          const nameBytes = Array.from(new TextEncoder().encode((chMeta && chMeta.name) || `ch${cid}`));
+          const evs = [];
+          for (const n of list) {
+            const tickOn = Math.max(0, Math.round((n.time || 0) * tps));
+            const tickOff = Math.max(tickOn + 1, Math.round(((n.time || 0) + (n.dur || 0.1)) * tps));
+            const key = Math.max(0, Math.min(127, Math.round(n.note ?? 60)));
+            const vel = Math.max(1, Math.min(127, Math.round(n.vel ?? 100)));
+            evs.push({ tick: tickOn, type: 1, b: [0x90 | mCh, key, vel] });
+            evs.push({ tick: tickOff, type: 0, b: [0x80 | mCh, key, 0] });
+          }
+          evs.sort((a, b) => a.tick - b.tick || a.type - b.type);
+
+          const body = [0x00, 0xff, 0x03, ...writeVLQ(nameBytes.length), ...nameBytes];
+          let prev = 0;
+          for (const e of evs) {
+            body.push(...writeVLQ(Math.max(0, e.tick - prev)), ...e.b);
+            prev = e.tick;
+          }
+          body.push(0x00, 0xff, 0x2f, 0x00);
+          tracks.push([0x4d, 0x54, 0x72, 0x6b, ...u32BE(body.length), ...body]);
+        }
+
+        const header = [0x4d, 0x54, 0x68, 0x64, ...u32BE(6), ...u16BE(1), ...u16BE(tracks.length), ...u16BE(ppq)];
+        const out = new Uint8Array(header.length + tracks.reduce((s, t) => s + t.length, 0));
+        let off = 0;
+        out.set(header, off); off += header.length;
+        for (const t of tracks) { out.set(t, off); off += t.length; }
+
+        const blob = new Blob([out], { type: 'audio/midi' });
+        const a = document.createElement('a');
+        const baseName = (state.midiName || 'akira_vis').replace(/\.[^/.]+$/, '').replace(/[:\\/]/g, '_');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${baseName}.mid`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        toast(`exported ${baseName}.mid`);
+      }
+
+      /* =========================================================
+         FLP CHANNEL ROLE MAPPING & RENAME PANEL
+         ========================================================= */
+      function mapBusRole(r) {
+        if (r === 'kick') return 'KICK';
+        if (r === 'bass') return '808';
+        if (r === 'snare') return 'SNARE';
+        if (r === 'hat' || r === 'perc') return 'HATS';
+        return 'SYNTH';
+      }
+
+      function saveFlpNames() {
+        try {
+          const m = {};
+          state.flpChannels.forEach((c) => { if (c.name !== c.orig) m[c.id] = c.name; });
+          localStorage.setItem(`flp_names:${state.midiName}`, JSON.stringify(m));
+        } catch (e) {}
+      }
+
+      function renderFlpChannelList() {
+        const list = $('flpChList');
+        if (!list) return;
+        list.innerHTML = '';
+        const counts = {};
+        state.midiNotes.forEach((n) => { counts[n.ch] = (counts[n.ch] || 0) + 1; });
+
+        state.flpChannels.forEach((c) => {
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;gap:4px;font-family:var(--font-mono);font-size:10px;';
+          const tog = document.createElement('button');
+          tog.type = 'button';
+          tog.className = `chip sm${c.on ? ' active' : ''}`;
+          tog.style.cssText = 'flex:1;justify-content:flex-start;min-height:26px;';
+          const ed = document.createElement('button');
+          ed.type = 'button';
+          ed.className = 'chip sm';
+          ed.style.minHeight = '26px';
+          ed.textContent = '✎';
+          const lab = () => {
+            tog.classList.toggle('active', c.on);
+            tog.textContent = `${c.on ? '[x]' : '[ ]'} ${c.name} (${c.busRole.toLowerCase()}, ${counts[c.id] || 0})`;
+          };
+          tog.addEventListener('click', () => { c.on = !c.on; lab(); });
+          ed.addEventListener('click', () => {
+            const inp = document.createElement('input');
+            inp.type = 'text'; inp.className = 'field'; inp.value = c.name; inp.style.minHeight = '26px';
+            tog.replaceWith(inp); inp.focus(); inp.select();
+            let done = false;
+            const end = (ok) => {
+              if (done) return; done = true;
+              if (ok) {
+                c.name = inp.value.trim() || c.orig;
+                c.roleGuess = guessRole(c.name) || c.roleGuess;
+                c.busRole = mapBusRole(c.roleGuess);
+                saveFlpNames();
+              }
+              inp.replaceWith(tog); lab();
+            };
+            inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') end(true); else if (ev.key === 'Escape') end(false); });
+            inp.addEventListener('blur', () => end(true));
+          });
+          lab();
+          row.append(tog, ed);
+          c.rowEl = row;
+          list.appendChild(row);
+        });
+      }
+
+      function applyFlpProject(d, filename) {
+        const used = new Set(d.events.map((e) => e.channel));
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem(`flp_names:${filename}`) || '{}'); } catch (e) {}
+        state.flpChannels = d.channels.filter((c) => used.has(c.id)).map((c) => {
+          const orig = c.name || `ch${c.id}`;
+          const name = saved[c.id] || orig;
+          const rg = c.role_guess || guessRole(name) || guessRole(orig);
+          return { id: c.id, name, orig, roleGuess: rg, busRole: mapBusRole(rg), on: true };
+        });
+        state.flpById = {};
+        state.flpChannels.forEach((c) => { state.flpById[c.id] = c; });
+
+        state.midiNotes = d.events.map((e) => {
+          const chObj = state.flpById[e.channel];
+          return {
+            time: +e.t || 0,
+            dur: +e.dur > 0 ? +e.dur : 0.1,
+            note: Number.isFinite(+e.key) ? +e.key : 60,
+            vel: Number.isFinite(+e.vel) ? +e.vel : 100,
+            ch: e.channel,
+            role: chObj ? chObj.busRole : 'SYNTH'
+          };
+        }).sort((a, b) => a.time - b.time);
+
+        state.midiName = filename;
+        state.ppq = (d.meta && d.meta.ppq) || 96;
+        if (d.meta && d.meta.bpm) {
+          state.bpm = Math.round(d.meta.bpm * 100) / 100;
+          $('bpmSlider').value = Math.min(200, Math.max(60, state.bpm));
+          $('bpmInput').value = state.bpm;
+          $('bpmValLabel').textContent = `${state.bpm.toFixed(1)} bpm`;
+        }
+        const maxEnd = state.midiNotes.reduce((m, n) => Math.max(m, n.time + n.dur), 4);
+        if (!state.audioBuffer) state.duration = maxEnd;
+        state.playheadSec = 0;
+        state.nextNoteIdx = 0;
+        $('midiFileLabel').textContent = `${filename} · ${state.midiNotes.length}`;
+        renderFlpChannelList();
+        prepopulateScatter();
+        updateTimeUI();
       }
 
       function luminance([r, g, b]) {
@@ -2110,22 +2434,100 @@
 
       function drawMidi() {
         const { ctx, w, h } = fitCanvas($('midiCanvas'));
-        const bg = cssVar('--bg'), line = cssVar('--line'), ink = cssVar('--ink'), acc = state.accent;
+        const bg = cssVar('--bg'), line = cssVar('--line'), ink = cssVar('--ink'), muted = cssVar('--ink-muted'), acc = state.accent;
         ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
 
         const barSec = (60 / state.bpm) * 4;
         const winSec = barSec * 4;
-        const t0 = state.playheadSec - winSec * 0.2;
-        const t1 = t0 + winSec;
-        const minN = 30, maxN = 78;
-        const nh = h / (maxN - minN);
+        const t = state.playheadSec;
+        const activeNames = [];
+        const mode = state.midiMode || 'both';
 
-        ctx.strokeStyle = line; ctx.lineWidth = 1;
-        const bStart = Math.floor(t0 / barSec);
-        for (let b = bStart; b * barSec < t1; b++) {
-          const x = (((b * barSec) - t0) / winSec) * w;
-          if (x >= 0) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        const drawRoll = (y0, rh) => {
+          const t0 = t - winSec * 0.25, t1 = t0 + winSec;
+          const minN = 30, maxN = 78;
+          const nh = rh / (maxN - minN);
+          ctx.strokeStyle = line; ctx.lineWidth = 1;
+          const bStart = Math.floor(t0 / barSec);
+          for (let b = bStart; b * barSec < t1; b++) {
+            const x = (((b * barSec) - t0) / winSec) * w;
+            if (x >= 0) { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + rh); ctx.stroke(); }
+          }
+          for (const n of state.midiNotes) {
+            if (n.time + n.dur < t0 || n.time > t1) continue;
+            const chObj = state.flpById[n.ch]; if (chObj && !chObj.on) continue;
+            const x = ((n.time - t0) / winSec) * w;
+            const nw = Math.max(3, (n.dur / winSec) * w);
+            const y = y0 + rh - ((n.note - minN) / (maxN - minN)) * rh;
+            const hit = t >= n.time && t <= n.time + n.dur;
+            ctx.strokeStyle = acc; ctx.fillStyle = acc;
+            if (hit || n.vel > 92) {
+              ctx.globalAlpha = hit ? 1 : 0.55;
+              ctx.fillRect(x, y - nh * 0.8, nw, Math.max(3, nh * 0.9));
+            } else {
+              ctx.globalAlpha = 0.7;
+              ctx.strokeRect(x, y - nh * 0.8, nw, Math.max(3, nh * 0.9));
+            }
+            if (hit && activeNames.length < 4) {
+              activeNames.push(NOTE_NAMES[n.note % 12] + (Math.floor(n.note / 12) - 1));
+            }
+          }
+          ctx.globalAlpha = 1;
+          const px = 0.25 * w;
+          ctx.strokeStyle = ink; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(px, y0); ctx.lineTo(px, y0 + rh); ctx.stroke();
+        };
+
+        const drawLanes = (y0, lhTotal) => {
+          const act = state.flpChannels.length
+            ? state.flpChannels.filter((c) => c.on)
+            : [{ id: 0, name: 'KICK' }, { id: 1, name: '808' }, { id: 2, name: 'SNARE' }, { id: 3, name: 'HATS' }];
+          const n = act.length;
+          if (!n) return;
+          const lh = lhTotal / n, span = 6, w0 = t - 2;
+          const idx = {}; act.forEach((c, i) => { idx[c.id] = i; });
+          ctx.strokeStyle = line; ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let i = 0; i < n; i++) {
+            const ry = y0 + i * lh + lh - 1;
+            ctx.moveTo(0, ry); ctx.lineTo(w, ry);
+          }
+          ctx.stroke();
+          for (const ev of state.midiNotes) {
+            if (ev.time + ev.dur < w0 || ev.time > t + 4) continue;
+            const i = idx[ev.ch]; if (i === undefined) continue;
+            const x = ((ev.time - w0) / span) * w;
+            const nw = Math.max(2, (ev.dur / span) * w);
+            const nhh = Math.max(3, Math.min(12, lh * 0.5));
+            const on = t >= ev.time && t <= ev.time + ev.dur;
+            ctx.globalAlpha = ev.time > t ? 0.85 : (on ? 1 : 0.3);
+            ctx.fillStyle = on ? acc : ink;
+            ctx.fillRect(x, y0 + i * lh + (lh - nhh) / 2, nw, nhh);
+          }
+          ctx.globalAlpha = 1;
+          ctx.font = '9px "Space Mono", ui-monospace, monospace';
+          ctx.textAlign = 'left'; ctx.fillStyle = muted;
+          act.forEach((c, i) => {
+            ctx.fillText(String(c.name).slice(0, 12).toLowerCase(), 5, y0 + i * lh + Math.min(12, lh * 0.72));
+          });
+          const px = Math.round(w / 3);
+          ctx.fillStyle = acc;
+          ctx.fillRect(px - 1, y0, 2, lhTotal);
+          ctx.beginPath(); ctx.moveTo(px - 5, y0); ctx.lineTo(px + 5, y0); ctx.lineTo(px, y0 + 7); ctx.fill();
+        };
+
+        if (mode === 'lanes') drawLanes(0, h);
+        else if (mode === 'roll') drawRoll(0, h);
+        else {
+          const split = Math.round(h * 0.52);
+          drawLanes(0, split);
+          ctx.strokeStyle = ink; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(0, split); ctx.lineTo(w, split); ctx.stroke();
+          drawRoll(split + 1, h - split - 1);
         }
+
+        $('midiNotesReadout').textContent = activeNames.length ? activeNames.join(' · ') : (state.midiName || '—');
+      }
 
         const activeNames = [];
         for (const n of state.midiNotes) {
@@ -2570,15 +2972,39 @@
 
       $('midiInput').addEventListener('change', async (e) => {
         const f = e.target.files?.[0]; if (!f) return;
+        e.target.value = '';
+        const lower = f.name.toLowerCase();
         try {
-          const parsed = parseMidi(await f.arrayBuffer());
-          state.midiNotes = parsed.notes; state.midiName = f.name;
-          state.bpm = parsed.bpm || state.bpm;
-          $('bpmSlider').value = state.bpm; $('bpmInput').value = state.bpm; $('bpmValLabel').textContent = `${state.bpm.toFixed(1)} bpm`;
-          if (!state.audioBuffer) state.duration = parsed.duration;
-          $('midiFileLabel').textContent = `${f.name} · ${parsed.notes.length}`;
-          prepopulateScatter(); updateTimeUI(); toast(`midi loaded: ${parsed.notes.length} notes`);
-        } catch (err) { toast('midi parse failed'); }
+          if (lower.endsWith('.flp') || lower.endsWith('.zip') || lower.endsWith('.json')) {
+            const proj = await readProject(f);
+            applyFlpProject(proj, f.name);
+            toast(`loaded ${f.name}: ${state.midiNotes.length} notes`);
+          } else {
+            const parsed = parseMidi(await f.arrayBuffer());
+            state.midiNotes = parsed.notes; state.midiName = f.name;
+            state.flpChannels = []; state.flpById = {};
+            state.bpm = parsed.bpm || state.bpm;
+            $('bpmSlider').value = state.bpm; $('bpmInput').value = state.bpm; $('bpmValLabel').textContent = `${state.bpm.toFixed(1)} bpm`;
+            if (!state.audioBuffer) state.duration = parsed.duration;
+            $('midiFileLabel').textContent = `${f.name} · ${parsed.notes.length}`;
+            renderFlpChannelList();
+            prepopulateScatter(); updateTimeUI(); toast(`midi loaded: ${parsed.notes.length} notes`);
+          }
+        } catch (err) { toast(err.message || 'import failed'); }
+      });
+      $('expMidBtn').addEventListener('click', exportMidi);
+      $('midiExpBtn').addEventListener('click', exportMidi);
+      $('toggleChBtn').addEventListener('click', () => {
+        const p = $('flpChannelsPanel');
+        const show = p.style.display === 'none';
+        p.style.display = show ? 'flex' : 'none';
+        $('toggleChBtn').classList.toggle('active', show);
+      });
+      document.querySelectorAll('[data-mmode]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.midiMode = b.dataset.mmode;
+          document.querySelectorAll('[data-mmode]').forEach((x) => x.classList.toggle('active', x === b));
+        });
       });
       $('clearMidiBtn').addEventListener('click', () => { buildDemo(state.presetKey); updateTimeUI(); });
 
